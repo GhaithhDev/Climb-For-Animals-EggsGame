@@ -422,8 +422,9 @@ EggsConfig.EggsPerArea = {
 	
 }
 
--- Order matters: closest-to-spawn area first. Drives AreaEggsService.GetAreaAtPosition's
--- boundary walk (workspace.Functional.AreaEndAt) - must mirror the real world layout.
+-- Order matters: lowest area first. The areas are stacked on top of each other
+-- in this order (each floor higher than the last), which StaminaAreas and
+-- AreaEggsService.GetAreaAtPosition rely on.
 EggsConfig.AreaOrder = { "GreenFields", "WetLands", "SandLands", "WildWoods", "FrozenLands", "LavaLands", "OceanDepths", "AncientLands", "CosmicLands", "CherryBlossom" }
 
 -- Shared global scale-roll curve every egg's scale is rolled directly on - one

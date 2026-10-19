@@ -1,11 +1,10 @@
 local TeleportConfig = {}
 
 -- Keys are what the client sends over Teleport.Request and what the HUD buttons
--- are named (HUD.Teleport.<key>); Trees/Shops are also the marker part names
+-- are named (HUD.Teleport.<key>); Shops is also the marker part name
 -- under MARKER_FOLDER_PATH. Pen has no marker - it resolves to the player's own
 -- plot at request time.
 TeleportConfig.Destinations = {
-	Trees = "Trees",
 	Shops = "Shops",
 	Pen = "Pen",
 }

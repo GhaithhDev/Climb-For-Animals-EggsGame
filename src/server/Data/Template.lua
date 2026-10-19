@@ -2,12 +2,11 @@ local BigNumber = require(game.ReplicatedStorage.Shared.Modules.BigNumber)
 
 local Template = {
 	Cash = BigNumber.New( 0),
-	Wood = 0, -- plain number: granted by TreesService per chopped tree, spent by BuildLadderService per climb tile, shown in leaderstats
-	-- Ceiling on Wood: TreesService clamps each tree's grant so Wood never
-	-- exceeds it; raised +1 at a time by WoodCapacityService (Cash purchase).
-	-- Plain number so it replicates to Player.PlayerData.WoodCapacity. Must
-	-- match WoodCapacityConfig.BaseCapacity.
-	WoodCapacity = 10,
+	-- Most stamina the player climbs with: StaminaService refills the session
+	-- "Stamina" attribute to this whenever they land, and StaminaShopService
+	-- raises it for Cash. Plain number so it replicates to
+	-- Player.PlayerData.MaxStamina. Must match StaminaConfig.BASE_MAX_STAMINA.
+	MaxStamina = 40,
 
 	-- How many eggs can be carried at once: CarryEggsService refuses a pickup
 	-- past this many, raised +1 at a time by EggCarryCapacityService (Cash or
@@ -37,22 +36,10 @@ local Template = {
 	-- so a player with nothing equipped is holding the Normal Bat.
 	EquippedBat = "",
 
-	-- Same again: AxesConfig.Resolve turns "" into AxesConfig.DEFAULT_AXE (the
-	-- free Wooden Axe). Ownership of the paid ones lives in OwnedPasses under
-	-- the "Axes" category, like Trails/Auras.
-	EquippedAxe = "",
-
 	DiscoveredAnimals = {},
 	ClaimedIndexRewards = {}, -- keyed by animal name, one Cash/Speed claim each
 
 	TutorialCompleted = false,
-
-	-- The HUD's Auto Swing toggle (LeftIcons.AutoSwing, AutoSwingController):
-	-- with it on, AxeController keeps swinging at whatever tree is in reach
-	-- instead of waiting for clicks. On by default, so Reconcile backfills true
-	-- for everyone who predates it - and because the test there is `== nil` and
-	-- not falsiness, a player who turns it off stays off.
-	AutoSwing = true,
 
 	-- Days claimed in the current 7-day cycle (0..7) and os.time() of the last
 	-- claim (0 = never). Both scalar so they replicate to Player.PlayerData.

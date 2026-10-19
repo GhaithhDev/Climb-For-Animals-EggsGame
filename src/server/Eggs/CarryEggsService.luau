@@ -87,9 +87,8 @@ end
 
 -- Where the egg in slot `index` (1-based) of a load of `total` sits, relative to
 -- the carrier's root. Slots fill left to right across the front, then start a
--- new row above - adapted from WoodPlanksService.SlotCFrame, but in front of the
--- carrier (EggsConfig.CARRY_OFFSET already points forward and up) and welded to
--- the root rather than the torso, which is where a single egg has always ridden.
+-- new row above, in front of the carrier (EggsConfig.CARRY_OFFSET already
+-- points forward and up) and welded to the root rather than the torso, which is where a single egg has always ridden.
 --
 -- Each row is centred on the eggs actually in it, not on Columns, so a partial
 -- row sits dead ahead rather than leaning left - in particular one egg still

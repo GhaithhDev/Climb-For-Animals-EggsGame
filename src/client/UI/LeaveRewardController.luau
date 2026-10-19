@@ -146,11 +146,11 @@ end
 
 -- While the popup is up, the X and CLAIM are the only things that may be
 -- pressed. PopupController already slides the HUD away (its own hold), which
--- covers the stats, the boost rows and the Trees/Pen/Shops buttons - but not
+-- covers the stats, the boost rows and the Pen/Shops buttons - but not
 -- the topbar icons, which live in their own ScreenGuis, and not the 3D world
 -- underneath. This closes both: an Active, screen-filling TextButton under the
 -- frame eats every click that isn't on the popup (including a Tool's Activated,
--- so no axe swings through it), and the topbar goes with it.
+-- so no bat swings through it), and the topbar goes with it.
 --
 -- Driven off frame.Visible rather than the open/close calls, because closing
 -- with the X is PopupController's, not ours - we would never hear about it.
@@ -339,7 +339,7 @@ function LeaveRewardController.Start(Controllers)
 			warn(`LeaveRewardController: Rewards.{name} has no Label TextLabel`)
 		end
 
-		-- Icon is the authored framed-icon component (the axe card's AxeImage),
+		-- Icon is the authored framed-icon component,
 		-- so the picture itself is the ImageLabel one level in, not the frame.
 		local iconFrame = row:FindFirstChild("Icon")
 		local image = iconFrame and iconFrame:FindFirstChild("Image")

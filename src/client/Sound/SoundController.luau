@@ -26,7 +26,8 @@ function SoundController.GetVolume(): number
 end
 
 -- Returns the playing clone (nil when there was nothing to play) for callers
--- that want to watch or stop it - e.g. TreeSounds' failed-load cleanup timer.
+-- that want to watch or stop it - e.g. FallController's looped wind, which it
+-- fades out and destroys itself (a looped sound never fires Ended).
 function SoundController.PlayLocalSound(sourceSound: Sound?): Sound?
 	if not sourceSound then
 		return nil

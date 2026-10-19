@@ -7,11 +7,8 @@
 	polled every ZoneConfig.CHECK_INTERVAL with the same rule the server uses
 	(Z below the border = Animals, otherwise Bases).
 
-	It exists because climb tiles and trees are client-only state (each player
-	has their own, the server never sees them), so the thing that resets them on
-	a border crossing has to live on the client too. This module is only the
-	trigger - it knows nothing about tiles or trees. BuildLadderController and
-	TreeController connect to ZoneChanged and do their own resetting.
+	Client code that cares which side the player is on reads GetZone (e.g.
+	PlaytimeRewardsController) or connects to ZoneChanged.
 
 	ZoneChanged fires (newZone, oldZone) on every crossing after the first
 	resolution. The first tick only records where the player already is, the
@@ -33,7 +30,7 @@ local localPlayer = Players.LocalPlayer
 local ZoneController = {}
 
 -- Created at load, not in Start, so subscribers can connect whatever order the
--- bootstrap's task.spawn'd Starts happen to run in (same as WoodCollect.Changed).
+-- bootstrap's task.spawn'd Starts happen to run in.
 local zoneChanged = Instance.new("BindableEvent")
 zoneChanged.Name = "ZoneChanged"
 ZoneController.ZoneChanged = zoneChanged.Event

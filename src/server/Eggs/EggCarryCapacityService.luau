@@ -6,9 +6,8 @@
 	  * RequestEggCarryRobux     prompts the EggCarry1 dev product
 	  * the EggCarry1 receipt     grants +1, re-derived at fulfilment
 
-	A port of WoodCapacityService onto EggCarryConfig, whose cost table (rather
-	than a formula) prices the four steps from 1 to MaxCapacity. The shop's
-	buttons read the same config for their labels, so what they show is what
+	EggCarryConfig's cost table (rather than a formula) prices the four steps
+	from 1 to MaxCapacity. The shop's buttons read the same config for their labels, so what they show is what
 	gets charged here.
 
 	The stat itself is read by CarryEggsService, which refuses a pickup once

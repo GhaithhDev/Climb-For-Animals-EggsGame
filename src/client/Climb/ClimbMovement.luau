@@ -3,11 +3,18 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ClimbConfig = require(ReplicatedStorage.Shared.Configs.ClimbConfig)
+local StaminaConfig = require(ReplicatedStorage.Shared.Configs.StaminaConfig)
 local WorldConfig = require(ReplicatedStorage.Shared.Configs.WorldConfig)
 local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
 local AnimationController = require(script.Parent.Parent.Animation.AnimationController)
+local StaminaController = require(script.Parent.StaminaController)
 
 local ClimbMovement = {}
+
+-- Fires (isClimbing) whenever a climb starts or ends. Created at load so
+-- subscribers can connect whatever order the bootstrap's Starts run in.
+local climbingChanged = Instance.new("BindableEvent")
+ClimbMovement.ClimbingChanged = climbingChanged.Event
 
 local CLIMB_ANIMATION = "Climb"
 
@@ -82,8 +89,23 @@ local function ToggleCharaterCollisions(state)
 	end
 end
 
-local function GetClimbPartsContainerAncesstor(climbPart: Model)
-	return climbPart.Parent.Parent.Parent
+-- Undoes the camera-relative step Humanoid:Move(input, true) applies: rotates
+-- MoveDirection back by the camera's yaw, giving the input in camera space
+-- (X = right, Z = -forward). Reads MoveDirection rather than PlayerModule
+-- internals, so it holds for keyboard, gamepad, touch and any custom controls.
+local function InputFromMoveDirection(move: Vector3): Vector3
+	local camera = workspace.CurrentCamera
+	if not camera or move.Magnitude < 1e-3 then
+		return Vector3.zero
+	end
+	local look = camera.CFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	if flat.Magnitude < 1e-3 then
+		-- Looking straight up/down: the camera's up vector carries the yaw.
+		local up = camera.CFrame.UpVector
+		flat = Vector3.new(up.X, 0, up.Z) * (if look.Y < 0 then 1 else -1)
+	end
+	return CFrame.lookAt(Vector3.zero, flat.Unit):VectorToObjectSpace(move)
 end
 
 local function ClimbLoop(dt: number)
@@ -105,13 +127,28 @@ local function ClimbLoop(dt: number)
 
 	ToggleCharaterCollisions(false)
 
-	-- Project input onto the wall's axes (wall LookVector points out toward the player)
-	local move = humanoid.MoveDirection
-	local horizontal = move:Dot(wallFrame.RightVector)
-	local vertical = -move:Dot(wallFrame.LookVector) -- pushing "into" the wall = up
+	-- Forward is always up and right is always the climber's right, whichever
+	-- way the camera has swung. MoveDirection is the raw input rotated by the
+	-- camera's yaw, so rotating it back recovers the stick/WASD input (X =
+	-- right, Z = -forward) for any control scheme. wallFrame faces out of the
+	-- wall, so the climber's right is -RightVector.
+	local input = InputFromMoveDirection(humanoid.MoveDirection)
+	local horizontal = -input.X
+	local vertical = -input.Z
 
 	local moveDirection = wallFrame.RightVector * horizontal + wallFrame.UpVector * vertical
-	local delta = moveDirection * humanoid.WalkSpeed * ClimbConfig.ClimbSpeedModifier * dt
+	-- Out of stamina (StaminaService drains it server-side) drops the climber to a
+	-- flat crawl rather than letting a high Speed stat power through.
+	local climbSpeed = if StaminaController.IsTired()
+		then StaminaConfig.TIRED_CLIMB_SPEED
+		else humanoid.WalkSpeed * ClimbConfig.ClimbSpeedModifier
+	-- Sideways is its own, slower speed with a hard cap, so a high Speed stat
+	-- can't fling the climber off the edge of the ladder with a tap.
+	local sidewaysSpeed = math.min(
+		climbSpeed * ClimbConfig.SidewaysSpeedModifier,
+		ClimbConfig.MaxSidewaysSpeed
+	)
+	local delta = (wallFrame.RightVector * horizontal * sidewaysSpeed + wallFrame.UpVector * vertical * climbSpeed) * dt
 	targetCFrame += delta
 	alignPosition.Position = targetCFrame.Position
 
@@ -155,7 +192,10 @@ local function ClimbLoop(dt: number)
 	end
 end
 
-function ClimbMovement.StartClimb(wallTarget: Model)
+-- hitbox: the ladder's Tags.ClimbPart part. Its CFrame is the wall's frame
+-- (LookVector out of the wall's back) and its bottom face is where climbing
+-- down lets go.
+function ClimbMovement.StartClimb(hitbox: BasePart)
 	print("starting to climb")
 	if isClimbing then
 		return
@@ -177,17 +217,22 @@ function ClimbMovement.StartClimb(wallTarget: Model)
 
 	ToggleCharaterCollisions(false)
 
-	local container = GetClimbPartsContainerAncesstor(wallTarget)
-	climbContainerBottom = container.Position.Y + 2 - container.Size.Y / 2
+	-- A part can't be taller than 2048 studs, so a tall ladder is several stacked
+	-- hitbox segments. Each carries the whole ladder's bottom, so climbing down
+	-- past a seam doesn't count as reaching the bottom.
+	local ladderBottom = hitbox:GetAttribute(ClimbConfig.LadderBottomAttribute)
+	climbContainerBottom = (if typeof(ladderBottom) == "number"
+		then ladderBottom
+		else hitbox.Position.Y - hitbox.Size.Y / 2) + 2
 	if climbContainerBottom < WorldConfig.GroundHeight + 1 then
 		climbContainerBottom = WorldConfig.GroundHeight + 1 
 	end
 
-	wallFrame = wallTarget:GetPivot() * CFrame.Angles(0, math.pi, 0)
+	local wallBack = hitbox.Position - hitbox.CFrame.LookVector * hitbox.Size.Z / 2
+	wallFrame = hitbox.CFrame * CFrame.Angles(0, math.pi, 0)
 	targetCFrame = CFrame.new(
-		Vector3.new(rootPart.Position.X, rootPart.Position.Y, ModelUtils.GetModelBack(wallTarget).Z)
-		--[[- (wallTarget.PrimaryPart.CFrame.LookVector * (ModelUtils.GetModelLength(character) / 3.5) )]]
-	) * wallTarget:GetPivot().Rotation * CFrame.Angles(0, 2 * math.pi, 0)
+		Vector3.new(rootPart.Position.X, rootPart.Position.Y, wallBack.Z)
+	) * hitbox.CFrame.Rotation * CFrame.Angles(0, 2 * math.pi, 0)
 	-- Stop the Humanoid from driving the body
 	humanoid.AutoRotate = false
 	SetStatesEnabled(false)
@@ -230,6 +275,8 @@ function ClimbMovement.StartClimb(wallTarget: Model)
 	)
 
 	climbConnection = RunService.PreSimulation:Connect(ClimbLoop)
+	StaminaController.SetClimbing(true)
+	climbingChanged:Fire(true)
 
 end
 
@@ -240,6 +287,8 @@ function ClimbMovement.EndClimb(pushOff: boolean?, skipJump: boolean?)
 	end
 	print("ending climb")
 	isClimbing = false
+	StaminaController.SetClimbing(false)
+	climbingChanged:Fire(false)
 	ToggleCharaterCollisions(true)
 	if climbConnection then
 		climbConnection:Disconnect()
@@ -299,11 +348,11 @@ local function OnCharacterAdded(char: Model)
 	rootPart = char:WaitForChild("HumanoidRootPart") :: BasePart
 end
 
-function ClimbMovement.ToggleClimb(wallTarget: Model)
+function ClimbMovement.ToggleClimb(hitbox: BasePart)
 	if isClimbing then
 		ClimbMovement.EndClimb()
 	else
-		ClimbMovement.StartClimb(wallTarget)
+		ClimbMovement.StartClimb(hitbox)
 	end
 end
 

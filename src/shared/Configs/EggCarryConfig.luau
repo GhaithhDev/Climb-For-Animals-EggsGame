@@ -8,7 +8,7 @@
 
 	The cost table lives here rather than in the service so the shop's button
 	label (UpgradesShopController) and the server's charge (EggCarryCapacityService)
-	can't drift apart - same reasoning as WoodCapacityConfig.
+	can't drift apart (same as StaminaConfig).
 
 	The grid layout below is the other half of the job: with more than one egg on
 	board there is no single CARRY_OFFSET any more, so SlotCFrame in
@@ -28,9 +28,8 @@ EggCarryConfig.CapacityPerUpgrade = 1 -- eggs gained per purchase
 
 -- Cash cost of the upgrade that takes you TO this capacity, so
 -- UpgradeCosts[c + 1] is what the player at capacity c pays next. Only four
--- steps in the whole game, so a table beats a curve: each one is priced against
--- what a +1 WoodCapacity step costs at the capacity you'd be holding in that
--- area, which keeps the two upgrade ladders in step.
+-- steps in the whole game, so a table beats a curve, each priced against the
+-- income of the area it lands in.
 --   2: ~Wetlands      3: ~SandLands
 --   4: ~LavaLands     5: ~AncientLands
 EggCarryConfig.UpgradeCosts = {
@@ -63,8 +62,7 @@ function EggCarryConfig.IsMaxed(capacity: number): boolean
 end
 
 -- Cash cost of the next +CapacityPerUpgrade from this capacity, or nil once
--- MaxCapacity is reached - same contract as WoodCapacityConfig.UpgradeCost, so
--- every caller has to nil-check.
+-- MaxCapacity is reached, so every caller has to nil-check.
 function EggCarryConfig.UpgradeCost(capacity: number): number?
 	if EggCarryConfig.IsMaxed(capacity) then
 		return nil

@@ -2,7 +2,7 @@
 	UIRef
 
 	One way to reach into PlayerGui, replacing the
-	`playerGui:WaitForChild("HUD"):WaitForChild("Stats"):WaitForChild("Wood")`
+	`playerGui:WaitForChild("HUD"):WaitForChild("Stats"):WaitForChild("Cash")`
 	chains that ~40 controllers spelled out at boot.
 
 	Main and HUD are hand-built in Studio and are not in the Rojo project, so they
@@ -28,14 +28,14 @@ local LocalPlayer = Players.LocalPlayer
 local UIRef = {}
 
 -- PlayerGui itself, for the controllers that parent a ScreenGui they built at
--- runtime (WoodCollect, confetti, the highlight overlay) rather than reaching
+-- runtime (SpeedCollect, confetti, the highlight overlay) rather than reaching
 -- into an authored one.
 function UIRef.PlayerGui(): Instance
 	return InstanceUtils.AwaitPath(LocalPlayer, { "PlayerGui" }, "UIRef")
 end
 
 -- Resolves a path under PlayerGui, yielding until every segment exists:
--- UIRef.Await({ "HUD", "Wood", "Amount" }).
+-- UIRef.Await({ "HUD", "Stamina", "Bar" }).
 function UIRef.Await(path: { string }): Instance
 	return InstanceUtils.AwaitPath(UIRef.PlayerGui(), path, "UIRef")
 end

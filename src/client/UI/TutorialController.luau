@@ -7,11 +7,10 @@
 	overlay. The server (TutorialService) owns progress: it tells us which sections are
 	done over TutorialInfoUpdated and we show the first one that isn't.
 
-	Targets that can change under the player (nearest choppable tree, nearest egg, the
-	egg that's ready) are re-picked every TutorialConfig.TargetRefreshInterval seconds
+	Targets that can change under the player (nearest egg, the egg that's ready) are re-picked every TutorialConfig.TargetRefreshInterval seconds
 	from one RenderStepped loop, which also ticks the WaitEgg countdown.
 
-	The UI sections (BuyAxe, UpgradeCapacity, BuyTrail, DailyReward) are "flows": while
+	The UI sections (UpgradeStamina, BuyTrail, DailyReward) are "flows": while
 	their frame is closed the arrow + beam lead to the shop stand (DailyRewards has no
 	stand, so it is opened outright and reopened if closed early); once it is open the
 	3D pointer stops and UIHighlightController spotlights the button to press. When the
@@ -31,7 +30,6 @@ local Workspace = game:GetService("Workspace")
 local tutorialBeam = ReplicatedStorage.Shared.Assets.Tutorial.TutorialBeam
 
 --//Configs
-local AxesConfig = require(ReplicatedStorage.Shared.Configs.AxesConfig)
 local FavoritePromptConfig = require(ReplicatedStorage.Shared.Configs.FavoritePromptConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local Tags = require(ReplicatedStorage.Shared.Configs.Tags)
@@ -50,15 +48,15 @@ local HideHUDController = require(script.Parent.HideHUDController)
 local ObjectiveIndicatorController = require(script.Parent.ObjectiveIndicatorController)
 local PopupController = require(script.Parent.PopupController)
 local SoundController = require(script.Parent.Parent.Sound.SoundController)
+local StaminaShopSpawnController = require(script.Parent.Parent.Plot.StaminaShopSpawnController)
 local TeleportController = require(script.Parent.TeleportController)
 local TreadmillController = require(script.Parent.Parent.Plot.TreadmillController)
-local TreeController = require(script.Parent.Parent.Trees.TreeController)
 local UIHighlightController = require(script.Parent.UIHighlightController)
 local UIRef = require(script.Parent.UIRef)
 
 local localPlayer = Players.LocalPlayer
 local sectionsOrder = TutorialConfig.Sections
--- How long the ChopTrees teleport waits for Functional.StartTutorialCFrame to stream in.
+-- How long the Steal teleport waits for Functional.StartTutorialCFrame to stream in.
 local MARKER_WAIT_SECONDS = 10
 
 local TutorialController = {}
@@ -118,20 +116,20 @@ local function GetBaseModel(): Model?
 	return playerBase:FindFirstChildWhichIsA("Model")
 end
 
-local function NearestTree(): Model?
+-- The closest preplaced ladder hitbox (Tags.ClimbPart), for the camera to face
+-- when the tutorial starts. Hitboxes are tall, so only the horizontal distance counts.
+local function NearestLadder(): BasePart?
 	local origin = CharacterPosition()
 	if not origin then
 		return nil
 	end
-	local best: Model? = nil
+	local best: BasePart? = nil
 	local bestDistance = math.huge
-	for _, tree in CollectionService:GetTagged(Tags.Tree) do
-		-- Pass-gated trees (the VIP grove) are skipped: a player still in the
-		-- tutorial can't chop one, so pointing at it would be a dead end.
-		if tree:IsA("Model") and TreeController.IsChoppable(tree) and not TreeController.RequiresPass(tree) then
-			local distance = (tree:GetPivot().Position - origin).Magnitude
+	for _, hitbox in CollectionService:GetTagged(Tags.ClimbPart) do
+		if hitbox:IsA("BasePart") and hitbox:IsDescendantOf(Workspace) then
+			local distance = ((hitbox.Position - origin) * Vector3.new(1, 0, 1)).Magnitude
 			if distance < bestDistance then
-				best, bestDistance = tree, distance
+				best, bestDistance = hitbox, distance
 			end
 		end
 	end
@@ -222,22 +220,6 @@ local function CheapestForSale(items: { [string]: { CashCost: number } }, isForS
 		end
 	end
 	return bestId
-end
-
--- AxesFrame.ScrollingFrame.<axeId>.PurchaseButtons.Cash (AxesController hides it once owned).
-local function NextAxeButton(frame: Instance): GuiObject?
-	local list = frame:FindFirstChild("ScrollingFrame")
-	local function cashButton(id: string): GuiObject?
-		local card = list and list:FindFirstChild(id)
-		local buttons = card and card:FindFirstChild("PurchaseButtons")
-		local button = buttons and buttons:FindFirstChild("Cash")
-		return if button and button:IsA("GuiObject") then button else nil
-	end
-	local id = CheapestForSale(AxesConfig.Items, function(axeId)
-		local button = cashButton(axeId)
-		return button ~= nil and button.Visible
-	end)
-	return id and cashButton(id)
 end
 
 -- Aura/Trail.Trails.<trailId>.BuywithCash.<TextButton> (TrailsAndAurasController
@@ -346,9 +328,6 @@ end
 -- What each section points at, and whether the indicator should box it (the base is
 -- the whole floor, so no box there).
 local sectionTargets: { [string]: () -> (Instance?, boolean) } = {
-	ChopTrees = function()
-		return NearestTree(), true
-	end,
 	Steal = function()
 		return NearestEgg(), true
 	end,
@@ -378,28 +357,17 @@ type Flow = {
 }
 
 local sectionFlows: { [string]: Flow } = {
-	BuyAxe = {
-		Frame = "AxesFrame",
+	-- The Stamina Shop is spawned locally beside the player's own base
+	-- (StaminaShopSpawnController), so the stand is that model, not a Hub shop.
+	UpgradeStamina = {
+		Frame = "StaminaShop",
 		Stand = function()
-			return ShopTarget("AxesShop", "AxesFrame")
+			return StaminaShopSpawnController.GetShop(), true
 		end,
 		Button = function(frame)
-			return frame and NextAxeButton(frame)
-		end,
-	},
-	-- Sold from the UpgradesShop panel now that the always-on-screen HUD button
-	-- is gone, so this walks to the Hub shop like BuyAxe rather than
-	-- spotlighting something already on screen. The Hub folder is "UpgradeShop"
-	-- (singular) while the frame and its marker part are "UpgradesShop".
-	UpgradeCapacity = {
-		Frame = "UpgradesShop",
-		Stand = function()
-			return ShopTarget("UpgradeShop", "UpgradesShop")
-		end,
-		Button = function(frame)
-			local storage = frame and frame:FindFirstChild("UpgradeStorage")
-			local buttons = storage and storage:FindFirstChild("PurchaseButtons")
-			local button = buttons and buttons:FindFirstChild("+1Cash")
+			local content = frame and frame:FindFirstChild("Content")
+			local buttons = content and content:FindFirstChild("PurchaseButtons")
+			local button = buttons and buttons:FindFirstChild("Cash")
 			return if button and button:IsA("GuiObject") then button else nil
 		end,
 	},
@@ -470,10 +438,10 @@ local function RefreshTarget()
 end
 
 -- Drops the player at Functional.StartTutorialCFrame and turns the camera toward the
--- nearest tree, so the first thing a new player sees is what the arrow points at.
+-- nearest ladder, so the first thing a new player sees is the way up to the eggs.
 local function TeleportToTutorialStart()
 	-- Waited on, not looked up: with streaming the marker (130 studs from spawn) is
-	-- often not in yet when ChopTrees starts, and a lookup silently skipped the teleport.
+	-- often not in yet when Steal starts, and a lookup silently skipped the teleport.
 	local functional = Workspace:WaitForChild("Functional", MARKER_WAIT_SECONDS)
 	local marker = functional and functional:WaitForChild("StartTutorialCFrame", MARKER_WAIT_SECONDS)
 	local root = character and character:WaitForChild("HumanoidRootPart", 5)
@@ -483,34 +451,34 @@ local function TeleportToTutorialStart()
 	character:PivotTo(marker.CFrame)
 	root.AssemblyLinearVelocity = Vector3.zero
 
-	-- trees are client-spawned as their spawn parts stream in; give them a moment
-	local tree = NearestTree()
+	-- ladders stream in around the teleport destination; give them a moment
+	local ladder = NearestLadder()
 	local waited = 0
-	while not tree and waited < 2 do
+	while not ladder and waited < 2 do
 		waited += task.wait(0.1)
-		tree = NearestTree()
+		ladder = NearestLadder()
 	end
 	local camera = Workspace.CurrentCamera
-	if not tree or not camera then
+	if not ladder or not camera then
 		return
 	end
 
 	-- the default camera reads its look direction back from Camera.CFrame each frame, so
-	-- one write (after it has followed the teleport) is enough to face the tree; it keeps
+	-- one write (after it has followed the teleport) is enough to face the ladder; it keeps
 	-- its own zoom and re-places itself behind the character from there
 	task.wait()
 	local focus = root.Position + Vector3.new(0, 2, 0)
-	local toTree = (tree:GetPivot().Position - focus) * Vector3.new(1, 0, 1)
-	if toTree.Magnitude < 1e-3 then
+	local toLadder = (ladder.Position - focus) * Vector3.new(1, 0, 1)
+	if toLadder.Magnitude < 1e-3 then
 		return
 	end
-	local look = toTree.Unit
+	local look = toLadder.Unit
 	camera.CFrame = CFrame.lookAt(focus - look * 12 + Vector3.new(0, 4, 0), focus + look * 30)
 end
 
 -- Runs once, when a section becomes the active one.
 local sectionEnter: { [string]: () -> () } = {
-	ChopTrees = TeleportToTutorialStart,
+	Steal = TeleportToTutorialStart,
 }
 
 ------------------------------------------------------------------------
@@ -524,7 +492,7 @@ local function ShowSection(sectionName: string)
 	reopenAt = os.clock() -- a flow that opens its own frame does so right away
 	local onEnter = sectionEnter[sectionName]
 	if onEnter then
-		task.spawn(onEnter) -- may yield (waits for trees / a frame); don't hold up the section swap
+		task.spawn(onEnter) -- may yield (waits for a marker / a frame); don't hold up the section swap
 	end
 	RefreshTarget()
 end
@@ -560,7 +528,7 @@ local function OnSectionCompleted()
 		end
 	end
 
-	-- The Trees / Pen / Shops buttons stay away for the whole tutorial. Through
+	-- The Pen / Shops buttons stay away for the whole tutorial. Through
 	-- TeleportController rather than the frame's Visible, which it also drives
 	-- (hidden while carrying an egg) - writing it here got undone by the first
 	-- egg placed.
@@ -582,7 +550,7 @@ local function OnSectionCompleted()
 end
 
 -- Re-derives the active section from the progress table and shows it if it changed.
--- A section completed out of order (an axe bought during ChopTrees) leaves the active
+-- A section completed out of order (a trail bought during Steal) leaves the active
 -- one alone, so its enter hook doesn't run again.
 local function SyncActiveSection()
 	local previous = activeTutorial

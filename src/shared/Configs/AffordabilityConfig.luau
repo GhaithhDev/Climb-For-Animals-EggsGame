@@ -8,16 +8,15 @@
 	toast), client half is AffordNoticeController (the "!").
 
 	The two halves meet on one Player attribute per feature key,
-	AttributeName(key): its value is the id of the affordable target (an axe
+	AttributeName(key): its value is the id of the affordable target (a trail
 	id, a level number as a string) or nil when nothing is affordable. An id
 	rather than a boolean so the client can re-pop the mark when the target
 	moves on after a purchase without the attribute ever going nil in between.
 
 	Keys in use: "TreadmillUpgrade", "BaseUpgrade" (TreadmillService /
-	PlotUpgradeService), "Axe" (AxesService), "Trail", "Aura"
-	(TrailsAndAurasService), "WoodCapacity" (WoodCapacityService), "EggCarry"
-	(EggCarryCapacityService) - the last two both mark the Hub's UpgradeShop,
-	which is the only place either is sold now that the HUD button is gone.
+	PlotUpgradeService), "Trail", "Aura" (TrailsAndAurasService), "EggCarry"
+	(EggCarryCapacityService, marks the Hub's UpgradeShop) and "Stamina"
+	(StaminaShopService, marks the Stamina Shop beside the player's base).
 ]]
 
 local AffordabilityConfig = {}

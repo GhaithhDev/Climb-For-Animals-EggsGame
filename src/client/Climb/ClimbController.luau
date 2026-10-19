@@ -41,10 +41,8 @@ local function CheckHitbox()
     local foundClimbPart = false
     local climbPart = nil
     for _, part in parts do
-        -- Unbuilt tiles carry the tag too but sit at Climbable = false until
-        -- BuildLadderController builds them, so the attribute is the real gate.
-        if CollectionService:HasTag(part, Tags.ClimbPart)
-            and part:GetAttribute(ClimbConfig.ClimbableAttribute) == true then
+        -- Preplaced ladders are always climbable: the tag is the only gate.
+        if CollectionService:HasTag(part, Tags.ClimbPart) then
             foundClimbPart = true
             climbPart = part
             break
@@ -61,7 +59,7 @@ local function CheckHitbox()
         return
     end
     if ClimbMovement.IsClimbing() ~= foundClimbPart then 
-        ClimbMovement.ToggleClimb(climbPart and climbPart.Parent)
+        ClimbMovement.ToggleClimb(climbPart)
     end
 end
 

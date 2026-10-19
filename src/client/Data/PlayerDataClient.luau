@@ -31,7 +31,7 @@ local PlayerDataClient = {}
 -- one is an infinite hang by construction: Manager.SyncToClient drops any value
 -- whose type is table. Cash is the trap worth naming - it replicates as the
 -- CashMantissa/CashExponent attributes on the Player instead (see CurrencyService),
--- which is what CashDisplayController and AxesController read. The rest are
+-- which is what CashDisplayController reads. The rest are
 -- collections the server exposes through their own remotes.
 local NEVER_REPLICATED: { [string]: string } = {
 	Cash = "read the CashMantissa/CashExponent attributes on the Player instead",

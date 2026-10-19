@@ -32,9 +32,19 @@ local HOLD_TIME = 3
 local EXIT_TIME = 0.3
 local SHRUNK_SCALE = 0.6
 
-local MODE_NAMES = { error = "Error", success = "Success", info = "Info", count = "Info" }
+local MODE_NAMES = { error = "Error", success = "Success", info = "Info", count = "Info", warn = "Warning" }
 -- Modes whose sound differs from their gradient name; the rest play SFX[modeName].
-local MODE_SOUNDS = { count = "CountdownBeep" }
+local MODE_SOUNDS = { count = "CountdownBeep", warn = "Alert" }
+
+-- Gradients built here for modes with no authored NotificationGradients child,
+-- in the same angle as the authored ones.
+local FALLBACK_GRADIENTS = {
+	Warning = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 200, 40)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 130, 0)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 200, 40)),
+	}),
+}
 
 local NotiifcationGradientsContainer = nil
 local notificationsFrame: Frame
@@ -52,7 +62,18 @@ local function EnsureUIScale(instance: GuiObject): UIScale
 end
 
 local function SetGradient(textLabel: TextLabel, modeName: string)
-	NotiifcationGradientsContainer[modeName]:Clone().Parent = textLabel
+	local authored = NotiifcationGradientsContainer:FindFirstChild(modeName)
+	if authored then
+		authored:Clone().Parent = textLabel
+		return
+	end
+	local color = FALLBACK_GRADIENTS[modeName]
+	if color then
+		local gradient = Instance.new("UIGradient")
+		gradient.Color = color
+		gradient.Rotation = -81
+		gradient.Parent = textLabel
+	end
 end
 
 -- Resolved on first use rather than once in Start, because Show is callable

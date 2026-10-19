@@ -2,11 +2,11 @@
 	WalkInAreaController
 
 	Shows the matching Main.Notifications.AreasIndicator.<AreaName> banner
-	whenever the local player crosses into a new farming area. Area spans are
-	Z-bands: each area's own workspace.Functional.AreaEndAt marker and the
-	previous area's marker (in EggsConfig.AreaOrder) bound its zone, with
-	workspace.Functional.ZoneBorders.AnimalsBasesAreas standing in as the
-	"previous marker" for the first area (GreenFields).
+	whenever the local player crosses into a new farming area. The areas are
+	stacked on top of each other, so on the Animals side of
+	workspace.Functional.ZoneBorders.AnimalsBasesAreas the area is just the
+	highest floor at or below the player (StaminaAreas.AreaAtHeight) - which
+	also means climbing past a floor on the ladder announces it.
 ]]
 
 --//Services
@@ -18,6 +18,9 @@ local Workspace = game:GetService("Workspace")
 
 --//Configs
 local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
+
+--//Modules
+local StaminaAreas = require(ReplicatedStorage.Shared.Modules.StaminaAreas)
 
 --//Packages
 local GuiFadeUtils = require(ReplicatedStorage.Shared.Packages.GuiFadeUtils)
@@ -113,30 +116,15 @@ local function PlayAreaBanner(frame: Frame, frameData: FrameData, allFrameData: 
 	end
 end
 
-local function GetAreaAtPosition(
-	areaEndAtFolder: Instance,
-	animalsBasesBorder: BasePart,
-	z: number
-): string?
-	local previousBoundaryZ = animalsBasesBorder.Position.Z
-
-	for _, areaName in EggsConfig.AreaOrder do
-		local boundary = areaEndAtFolder:FindFirstChild(areaName)
-		if boundary then
-			local boundaryZ = (boundary :: BasePart).Position.Z
-			local lowZ, highZ = math.min(previousBoundaryZ, boundaryZ), math.max(previousBoundaryZ, boundaryZ)
-			if z >= lowZ and z <= highZ then
-				return areaName
-			end
-			previousBoundaryZ = boundaryZ
-		end
+-- Same Z rule as ZoneController: below the border is the Animals side.
+local function GetAreaAtPosition(animalsBasesBorder: BasePart, position: Vector3): string?
+	if position.Z >= animalsBasesBorder.Position.Z then
+		return nil
 	end
-
-	return nil
+	return StaminaAreas.AreaAtHeight(position.Y)
 end
 
 function WalkInAreaController.Start()
-	local areaEndAtFolder = Workspace:WaitForChild("Functional"):WaitForChild("AreaEndAt")
 	local animalsBasesBorder =
 		Workspace:WaitForChild("Functional"):WaitForChild("ZoneBorders"):WaitForChild("AnimalsBasesAreas") :: BasePart
 
@@ -161,7 +149,7 @@ function WalkInAreaController.Start()
 			local rootPart = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 
 			if rootPart then
-				local newArea = GetAreaAtPosition(areaEndAtFolder, animalsBasesBorder, rootPart.Position.Z)
+				local newArea = GetAreaAtPosition(animalsBasesBorder, rootPart.Position)
 
 				if not hasResolvedInitialArea then
 					currentArea = newArea

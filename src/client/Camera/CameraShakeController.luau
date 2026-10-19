@@ -9,8 +9,7 @@
 	off again before they run next frame. Roblox's camera reads its own CFrame to work out
 	where to look, so leaving the shake in would make the view slowly drift.
 
-	Any controller can call CameraShakeController.Shake("PresetName") - the axe uses it
-	for landed swings (see TreesConfig.Shake).
+	Any controller can call CameraShakeController.Shake("PresetName").
 ]]
 
 --//Services

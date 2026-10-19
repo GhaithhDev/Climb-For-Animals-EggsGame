@@ -1,7 +1,7 @@
 --[[
 	TeleportController
 
-	Wires HUD.Teleport's Trees / Shops / Pen buttons to Teleport.Request. The
+	Wires HUD.Teleport's Shops / Pen buttons to Teleport.Request. The
 	move itself is the server's (PlayerTeleportService) - there's no client
 	prediction, it just fires the button's name as the destination and plays
 	the click.

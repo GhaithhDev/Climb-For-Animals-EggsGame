@@ -38,28 +38,6 @@ return {
 			Green = 3716225073,
 			Blue = 3716225125,
 		},
-
-		-- One-off passes that aren't part of a tiered set (the grant toast reads
-		-- "Purchased VIP (Passes)!"). VIP unlocks the VIP trees - one per area,
-		-- TreesConfig.Levels.VIP - and swinging at one without it is what prompts
-		-- this product (TreeController -> VIPController -> ShopService).
-		Passes = {
-			VIP = 3716225172,
-		},
-
-		-- Robux price for each axe in the Axe Shop (Main.Frames.AxesFrame). Keys must
-		-- stay in sync with AxesConfig.Items; the default (free) axe has no entry.
-		-- AxesController hides a card's Robux button while its id is still 0.
-		Axes = {
-			Stone = 3716225216,
-			Copper = 3716225260,
-			["Copper Battle"] = 3716225345,
-			["Gold Battle"] = 3716225416,
-			["Emerald Battle"] = 3716225461,
-			["Diamond Battle"] = 3716225525,
-			["Amethyst Battle"] = 3716225575,
-			["Lava Battle"] = 3716225624,
-		},
 	},
 
 	DevProducts = {
@@ -101,16 +79,11 @@ return {
 		-- (FreezeGuardsService). PLACEHOLDER - replace before shipping.
 		FreezeGuards = 3716226750,
 
-		-- Fills Wood up to WoodCapacity (WoodProductConfig.AmountFor,
-		-- WoodProductService). PLACEHOLDER - replace before shipping.
-		WoodProduct = 3716226816,
-
-		-- The two UpgradesShop Robux buttons (Main.Frames.UpgradesShop). Both
-		-- grant cumulative, persisted capacity, so both register with
+		-- The UpgradesShop Robux button (Main.Frames.UpgradesShop). Grants
+		-- cumulative, persisted capacity, so it registers with
 		-- RegisterConsumable's confirmSave flag - see the note beside the
 		-- consumable branch in MonetizationService.processReceipt.
-		-- PLACEHOLDER - create them in the Creator Dashboard before shipping.
-		WoodCapacity10 = 3716226866, -- +10 WoodCapacity, clamped at WoodCapacityConfig.MaxCapacity
+		-- PLACEHOLDER - create it in the Creator Dashboard before shipping.
 		EggCarry1 = 3716226912, -- +1 EggCarryCapacity, up to EggCarryConfig.MaxCapacity
 	},
 }

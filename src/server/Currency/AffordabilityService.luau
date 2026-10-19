@@ -3,7 +3,7 @@
 
 	One place that answers "did this player just become able to afford the next
 	thing feature X sells?" so the features themselves (treadmill/base upgrades,
-	the axe shop, trails, auras) don't each reimplement the edge-triggering.
+	the stamina shop, trails, auras) don't each reimplement the edge-triggering.
 
 	A feature registers a key, its toast message and a getNext(player) that
 	returns the id and Cash cost of the next thing it could sell that player

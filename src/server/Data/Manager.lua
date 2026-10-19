@@ -85,8 +85,8 @@ function Manager.SetupLeaderstats(Player)
 	Cash.Parent = Leaderstats
 
 	-- Also a StringValue, and also written by CurrencyService: the value is a
-	-- formatted rate ("12.5K/s"), not a raw number. Created here (between Cash and
-	-- Wood) because the player list orders its columns by child creation order.
+	-- formatted rate ("12.5K/s"), not a raw number. Created here (after Cash)
+	-- because the player list orders its columns by child creation order.
 	--
 	-- The name deliberately isn't a profile/progress key: SyncToClient below
 	-- mirrors any synced key into a same-named leaderstats child, so calling this
@@ -96,12 +96,6 @@ function Manager.SetupLeaderstats(Player)
 	CashPerSecond.Name = "Cash/s"
 	CashPerSecond.Value = "0/s"
 	CashPerSecond.Parent = Leaderstats
-
-	-- Plain number, so SyncToClient keeps it in step with PlayerData.Wood on its own.
-	local Wood = Instance.new("IntValue")
-	Wood.Name = "Wood"
-	Wood.Value = 0
-	Wood.Parent = Leaderstats
 end
 
 function Manager.YieldUntilLoadedOrReleased(Player: Player)

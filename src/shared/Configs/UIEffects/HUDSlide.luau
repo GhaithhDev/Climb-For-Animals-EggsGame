@@ -28,7 +28,8 @@ return {
 		Teleport = "Up",
 		Monetization = "UpRight",
 		Stats = "DownLeft",
-		Wood = "Down",
+		Stamina = "Down",
+		AltitudeBar = "Right",
 	},
 
 	-- Outside [Low, High] on an axis counts as "near that edge" for a derived

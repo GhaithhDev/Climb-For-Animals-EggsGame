@@ -15,8 +15,7 @@
 	slide out finishes is what keeps this from fighting everyone else who owns a
 	HUD element's Position: ActiveIconsBar retimes Night/Morning between its
 	two authored attributes whenever an event or boost icon shows, TeleportController hides
-	its frame when an egg is picked up, WoodAnchorController keeps Wood
-	above the hotbar, and elements replicate at any time. All
+	its frame when an egg is picked up, and elements replicate at any time. All
 	of that lands normally while the HUD is away, and the next slide out reads
 	each element's live Position as its resting spot - so what comes back is
 	where the owner wants it, not a stale copy taken at boot.
@@ -327,8 +326,7 @@ local function apply(nextShown: boolean)
 	end)
 end
 
--- For an owner whose element's resting spot moves at runtime (WoodAnchorController
--- keeps Wood above the hotbar). At rest the element is theirs, so the write
+-- For an owner whose element's resting spot moves at runtime. At rest the element is theirs, so the write
 -- lands directly. Mid-transition the Position is ours and settle() would undo a
 -- direct write, so the new spot replaces the held endpoints instead, and a slide in
 -- already under way is retargeted to land on it.
@@ -347,6 +345,20 @@ function HUDSlideController.SetRestingPosition(element: GuiObject, position: UDi
 		entry.tween = tween
 		tween:Play()
 	end
+end
+
+-- Tweens a HUD element the caller owns to a new resting spot. At rest that's
+-- just the caller's own tween; mid-transition the Position is ours, so it goes
+-- through SetRestingPosition instead and lands when the slide does.
+function HUDSlideController.TweenRestingPosition(element: GuiObject, position: UDim2, tweenInfo: TweenInfo): Tween?
+	local entry = entries[element]
+	if entry and entry.resting then
+		HUDSlideController.SetRestingPosition(element, position)
+		return nil
+	end
+	local tween = TweenService:Create(element, tweenInfo, { Position = position })
+	tween:Play()
+	return tween
 end
 
 -- Deferred rather than run here, because SetHold can be called twice within one

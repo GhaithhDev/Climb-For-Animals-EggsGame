@@ -2,7 +2,7 @@
 	PlayerTeleportService
 
 	The server half of HUD.Teleport (TeleportController): validates a
-	Teleport.Request and moves the character itself. Trees/Shops land at the
+	Teleport.Request and moves the character itself. Shops lands at the
 	matching marker part under Functional.PlayerTeleport; Pen lands at the
 	player's own base - the plot's PlotSpawnLocations part, which is exactly
 	what PlotBaseSpawner pivots the base model to.
@@ -16,7 +16,7 @@
 	a climb holds it with a client-side AlignPosition - and each of them beats a
 	PivotTo. TeleportPrep detaches both; see its header.
 
-	Landing: the marker's facing is flattened to yaw (the Trees/Shops parts are
+	Landing: the marker's facing is flattened to yaw (the Shops part is
 	pitched a few degrees to sit on sloped ground, and a pitched character
 	CFrame tips the humanoid), and the character is stood on whatever
 	collidable floor a raycast finds under the marker - skipping rigs already

@@ -207,67 +207,20 @@ return {
 		Claim = { Name = "ClaimOfflineEarnings", Type = "Function" },
 	},
 
-	Trees = {
-		-- Client to server (no args): "I swung my axe". Server to nearby clients
-		-- (swingerUserId) so they play the arm swing too - joints moved from code
-		-- don't replicate.
-		Swing = { Name = "TreeSwing", Type = "Event" },
-		-- Client to server (levelName): a client-side tree was chopped all the
-		-- way down; TreesService checks it against the swings it has seen and
-		-- grants that level's Wood.
-		TreeBroken = { Name = "TreeBroken", Type = "Event" },
-		-- Client to server (enabled: boolean): the HUD's Auto Swing toggle. The
-		-- server doesn't act on it, it only persists it so the choice survives a
-		-- rejoin; the client's icon follows PlayerData.AutoSwing rather than its
-		-- own guess about whether the write took.
-		SetAutoSwing = { Name = "SetAutoSwing", Type = "Event" },
-	},
-
-	Wood = {
-		-- Client to server (count: 1 or 10): buy that many +1 WoodCapacity steps
-		-- for Cash, from the UpgradesShop's UpgradeStorage panel. The price is
-		-- WoodCapacityConfig.UpgradeCostFor on both sides; the server validates
-		-- the count rather than trusting it.
-		RequestCapacityUpgrade = { Name = "RequestWoodCapacityUpgrade", Type = "Event" },
-		-- Client to server (no args): prompts the WoodCapacity10 dev product,
-		-- unless WoodCapacity is already maxed (then a Notify toast instead).
-		RequestCapacityRobux = { Name = "RequestWoodCapacityRobux", Type = "Event" },
-		-- Client to server (no args): prompts the WoodProduct dev product, unless
-		-- Wood is already at capacity (then a Notify toast instead).
-		RequestPurchase = { Name = "RequestWoodPurchase", Type = "Event" },
-	},
-
-	Axes = {
-		-- Its own set rather than the Inventory ones: Net:Handle allows one
-		-- handler per name and TrailsAndAurasService already owns those.
-		-- Functions so the shop can await the outcome before refreshing -
-		-- same reasoning as Inventory.BuyWithCash.
-		GetStatus = { Name = "GetAxesStatus", Type = "Function" },
-		BuyWithCash = { Name = "BuyAxeWithCash", Type = "Function" }, -- (axeId) -> boolean
-		RequestRobuxPurchase = { Name = "RequestAxeRobuxPurchase", Type = "Event" }, -- (axeId)
-		Equip = { Name = "EquipAxe", Type = "Function" }, -- (axeId) -> boolean
-	},
-
 	Climb = {
-		-- Client to server (tileCount): "I built this many tiles, take the Wood."
-		-- An Event, not a Function, so the build never waits on the round-trip -
-		-- BuildLadderController predicts affordability locally and settles on the
-		-- ack below.
-		BuildTiles = { Name = "BuildClimbTiles", Type = "Event" },
-		-- Server to client (requestedCost, newWood): the authoritative balance
-		-- after a BuildTiles request was processed, so the client's prediction
-		-- can drop that request from its in-flight total.
-		BuildTilesAck = { Name = "BuildClimbTilesAck", Type = "Event" },
 		-- Server to client (no args): let go of the ladder, something is about to
 		-- move this character. Climbing is client-authoritative, so a live
 		-- AlignPosition on the client's own root part would drag it straight back
 		-- through a server PivotTo. Fired by TeleportPrep.Prepare.
 		ForceStop = { Name = "ForceStopClimb", Type = "Event" },
-		-- Server to client (no args): the player just banked eggs in Bases, so
-		-- their built ladder goes back to unbuilt. Fired by ZoneTrackerService
-		-- only on a real claim - crossing empty-handed keeps the ladder - and by
-		-- TreesService when the player breaks a non-VIP tree.
-		ResetLadder = { Name = "ResetClimbLadder", Type = "Event" },
+	},
+
+	Stamina = {
+		-- Client to server (no args): buy the next +StaminaConfig.STAMINA_PER_UPGRADE
+		-- MaxStamina for Cash at the Stamina Shop. The price is
+		-- StaminaConfig.UpgradeCost on both sides; the server reads the current
+		-- max fresh rather than trusting anything from the request.
+		RequestUpgrade = { Name = "RequestStaminaUpgrade", Type = "Event" },
 	},
 
 	Gifting = {

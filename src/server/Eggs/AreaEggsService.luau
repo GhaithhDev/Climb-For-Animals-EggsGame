@@ -63,8 +63,6 @@ type PlacedEgg = { eggModel: Model?, nestModel: Model, position: Vector3, radius
 -- World-space box of a Map.Areas part that can block an egg spot (see CollectBlockers)
 type Blocker = { minX: number, maxX: number, minZ: number, maxZ: number, minY: number }
 
-local AreaEndAtFolder: Folder
-
 -- [areaName] = its workspace.Functional.SpawnEggFloors part. Filled lazily by
 -- GetAreaFloor rather than in Start: services start in no particular order
 -- (init.server.luau task.spawns each Start), and EggGuardsService runs its
@@ -198,7 +196,7 @@ local function SpawnEggsInArea(floor: BasePart)
     end
 
     -- Centre the grid on the floor so the floored-away remainder becomes an even
-    -- margin on each side rather than a gap along two edges (same as ClimbGeneration).
+    -- margin on each side rather than a gap along two edges.
     local originX = -(columns - 1) * spacing / 2
     local originZ = -(rows - 1) * spacing / 2
     for column = 0, columns - 1 do
@@ -270,22 +268,20 @@ local function SpawnEggsInAllAreas()
     end
 end
 
--- Which area (by name) a ground position currently falls in, judged purely by
--- Z against workspace.Functional.AreaEndAt's per-area boundary Parts - walks
--- EggsConfig.AreaOrder (closest-to-spawn first) and returns the first area
--- whose boundary the position is still short of. Independent of any egg's
--- own "Area" attribute (that tracks origin, not current location).
+-- Which area (by name) a position currently falls in. The areas are stacked
+-- on top of each other, so it's the highest SpawnEggFloors top at or below the
+-- position (a stud of slack for standing on it) - nil under the first floor.
+-- Independent of any egg's own "Area" attribute (that tracks origin, not
+-- current location).
 function AreaEggsService.GetAreaAtPosition(position: Vector3): string?
-    if not AreaEndAtFolder then
-        return nil -- called before Start (see areaFloors for the start-order story)
-    end
+    local best: string? = nil
     for _, areaName in EggsConfig.AreaOrder do
-        local boundary = AreaEndAtFolder:FindFirstChild(areaName)
-        if boundary and position.Z > boundary.Position.Z then
-            return areaName
+        local floor = AreaEggsService.GetAreaFloor(areaName)
+        if floor and floor.Position.Y + floor.Size.Y / 2 <= position.Y + 1 then
+            best = areaName
         end
     end
-    return nil
+    return best
 end
 
 -- The SpawnEggFloors part named after `area` - the same part SpawnEggsInAllAreas
@@ -325,7 +321,9 @@ function AreaEggsService.IsPositionInArea(position: Vector3, area: string, paddi
     end
     if maxHeight then
         local localY = floor.CFrame:PointToObjectSpace(position).Y
-        if localY > floor.Size.Y / 2 + maxHeight then
+        -- Below the floor counts as outside too: the areas are stacked, so
+        -- anyone in the XZ box but under it is on a lower area.
+        if localY > floor.Size.Y / 2 + maxHeight or localY < -floor.Size.Y / 2 - maxHeight then
             return false
         end
     end
@@ -431,7 +429,6 @@ end
 
 function AreaEggsService.Start(Services)
     SpawnsEggsService = Services.SpawnsEggsService
-    AreaEndAtFolder = workspace.Functional.AreaEndAt
     SpawnEggsInAllAreas()
     AreaEggsService.FlushSpawnAnnouncements()
 end

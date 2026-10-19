@@ -37,7 +37,7 @@ local UFOEventController = require(script.Parent.Parent.Events.UFOEventControlle
 local UIRef = require(script.Parent.Parent.UI.UIRef)
 
 local GUI_NAME = "SpeedCollect"
-local GUI_DISPLAY_ORDER = 150 -- same layer as WoodCollect: above Main (0), below confetti (199)
+local GUI_DISPLAY_ORDER = 150 -- above Main (0), below confetti (199)
 
 local SpeedCollect = {}
 

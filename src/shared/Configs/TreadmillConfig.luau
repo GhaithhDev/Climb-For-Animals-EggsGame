@@ -5,9 +5,7 @@ TreadmillConfig.MAX_LEVEL = 7
 -- SpeedPerSecond = Speed-stat gained per SPEED_TICK_INTERVAL while locked on a
 -- treadmill of that level. UpgradeCost = Cash cost to upgrade INTO that level
 -- (level 1 has none - it's the starting level). Balanced against
--- WalkSpeedConfig's per-area breakpoints and WoodCapacityConfig's costs so an
--- area's Speed and Wood requirements land at about the same time (balance
--- pass 2026-09-22). AnimationSpeed scales the player's
+-- WalkSpeedConfig's per-area breakpoints (balance pass 2026-09-22). AnimationSpeed scales the player's
 -- PLAYER_RUN_ANIMATION_NAME track while locked - kept modest (1.0 -> 3.1)
 -- since a run animation looks broken well before a stat multiplier would.
 TreadmillConfig.Levels = {

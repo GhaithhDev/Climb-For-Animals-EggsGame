@@ -2,9 +2,9 @@ local Tags = {}
 
 Tags.SellAnimalsPrompt = "SellAnimalsPrompt"
 Tags.SellAnimalsHitbox = "SellAnimalsHitbox"
+-- The single invisible hitbox (a ladder Model's PrimaryPart) covering a
+-- preplaced ladder's climbable face, under Workspace.Map.Ladders.
 Tags.ClimbPart = "ClimbPart"
-Tags.GenerateClimbParts = "GenerateClimbParts"
-Tags.Tree = "Tree" -- stamped on every client-side tree clone (TreeController); TreeTargeting finds trees by it
 
 Tags.Floaty = "Floaty"
 Tags.Shiny = "Shiny"

@@ -58,7 +58,7 @@ local ObjectiveIndicator = Instance.new("ScreenGui")
 ObjectiveIndicator.Name = "ObjectiveIndicator"
 ObjectiveIndicator.ResetOnSpawn = false
 ObjectiveIndicator.IgnoreGuiInset = true -- viewport coords (WorldToViewportPoint) line up with gui pixels
-ObjectiveIndicator.DisplayOrder = 140 -- above Main (0), below WoodCollect (150) and confetti (199)
+ObjectiveIndicator.DisplayOrder = 140 -- above Main (0), below SpeedCollect (150) and confetti (199)
 ObjectiveIndicator.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ObjectiveIndicator.Parent = StarterGui
 
