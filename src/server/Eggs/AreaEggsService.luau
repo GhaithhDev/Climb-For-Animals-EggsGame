@@ -7,7 +7,6 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local SpawnsEggsService = require(ServerScriptService.Server.Eggs.SpawnsEggsService)
 
 --//Configs
-local CarrySpeedConfig = require(ReplicatedStorage.Shared.Configs.CarrySpeedConfig)
 local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
@@ -29,9 +28,8 @@ AreaEggsService.EggsInNests = {}
 -- `if CarriedEggs[rig] then`. CarryEggsService owns every write; readers should
 -- go through the accessors below.
 --
--- It lives here rather than in CarryEggsService to break a require cycle -
--- TreadmillService reads it to recompute carry speed, and CarryEggsService
--- requires TreadmillService.
+-- It lives here rather than in CarryEggsService so services CarryEggsService
+-- itself requires can read it without a require cycle.
 AreaEggsService.CarriedEggs = {}
 AreaEggsService.DroppedEggs = {}
 
@@ -44,19 +42,6 @@ end
 function AreaEggsService.GetCarriedCount(rig: Model): number
 	local carried = AreaEggsService.CarriedEggs[rig]
 	return if carried then #carried else 0
-end
-
--- The carried egg from the harshest area, by CarrySpeedConfig's modifier - the
--- one that sets the carrier's walk speed, since the penalties don't stack.
-function AreaEggsService.GetSlowestCarried(rig: Model): Model?
-	local slowest: Model?, slowestModifier: number?
-	for _, egg in AreaEggsService.GetCarried(rig) do
-		local modifier = CarrySpeedConfig.GetModifier(egg:GetAttribute("Area"))
-		if not slowestModifier or modifier < slowestModifier then
-			slowest, slowestModifier = egg, modifier
-		end
-	end
-	return slowest
 end
 
 type PlacedEgg = { eggModel: Model?, nestModel: Model, position: Vector3, radius: number }

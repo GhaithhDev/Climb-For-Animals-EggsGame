@@ -3,10 +3,9 @@
 
 	Contextual offers for the right Shop pack at the moment a player hits a
 	wall, instead of waiting for them to open the Shop and find it.
-	  - OfferSpeed: a guard caught them -> the smallest SpeedPack that would
-	    have outrun that guard (its chase speed, scaled up by the carried egg's
-	    CarrySpeedConfig slowdown, turned into a Speed stat through
-	    WalkSpeedConfig), or the largest pack if none gets there.
+	  - OfferSpeed: the smallest SpeedPack that would outrun a given chase
+	    speed (turned into a Speed stat through WalkSpeedConfig), or the
+	    largest pack if none gets there. No caller right now - see below.
 	  - OfferCash: a purchase failed with "Not Enough Money" -> the smallest
 	    MoneyPack that covers the shortfall, or the largest if none does.
 
@@ -153,11 +152,11 @@ function PainPointOffersService.OfferCash(player: Player, cost: number)
 	MonetizationService.PromptPurchaseById(player, productId)
 end
 
--- A guard just caught the player. guardChaseSpeed is that guard's chase speed
--- (studs/s); carryModifier is the CarrySpeedConfig slowdown of the egg they
--- were holding (1 empty-handed). TreadmillService scales their WalkSpeed by
--- it, so the stat has to cover the slowdown too - otherwise a heavy-egg
--- carrier would look fast enough on paper and still get caught.
+-- Sized to outrun a pursuer: guardChaseSpeed is its speed (studs/s) and
+-- carryModifier a slowdown the stat has to cover too (1 for none).
+-- Currently uncalled - guards used to trigger it on a catch, but the Speed
+-- stat now only drives climb speed (WalkSpeed is a constant
+-- WalkSpeedConfig.WALK_SPEED), so a Speed pack no longer helps anyone escape.
 function PainPointOffersService.OfferSpeed(player: Player, guardChaseSpeed: number, carryModifier: number, delay: number?)
 	local speed = DataManager.Get(player, "Speed")
 	if speed == nil then

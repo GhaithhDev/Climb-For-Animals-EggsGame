@@ -58,11 +58,11 @@ local SpawnedEggsFolder = workspace.Functional.Spawns.Eggs
 local carryLifecycleTroves: { [Model]: any } = {}
 local CarryEggsService = {}
 
--- An egg in hand scales its carrier's WalkSpeed by the area it came from
--- (CarrySpeedConfig), and TreadmillService owns that number - so every place
--- below that starts or ends a carry has to ask it to recompute, after
--- AreaEggsService.CarriedEggs has been updated (that's what it reads). NPC
--- rigs carry eggs too but have no player and no Speed stat, so they're skipped.
+-- Carrying no longer slows anyone (WalkSpeed is the constant
+-- WalkSpeedConfig.WALK_SPEED), but TreadmillService still owns the number, so
+-- every place below that starts or ends a carry asks it to re-apply - the hook
+-- to keep if carry ever affects speed again. NPC rigs carry eggs too but have
+-- no player, so they're skipped.
 local function RefreshCarrySpeed(rig: Model)
 	local player = Players:GetPlayerFromCharacter(rig)
 	if player then

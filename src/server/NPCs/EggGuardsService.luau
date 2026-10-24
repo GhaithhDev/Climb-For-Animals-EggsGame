@@ -43,9 +43,10 @@
 	straight to Chasing/RetrievingEgg since it's already awake.
 
 	Catching an intruder force-drops every egg they're carrying, wherever
-	they came from (CarryEggsService.ForceDropEggs), briefly stuns/knocks them
-	back, and puts them on this guard's CATCH_COOLDOWN so they aren't
-	re-acquired the frame they hit the ground. The chase ends when the target
+	they came from (CarryEggsService.ForceDropEggs), briefly stuns them and
+	shoves them a fixed distance toward the bases, and puts them on this
+	guard's CATCH_COOLDOWN so they aren't re-acquired the frame they hit the
+	ground. The chase ends when the target
 	leaves the territory or stops carrying - a carrier who makes it down to
 	the ground (where ZoneTrackerService banks the egg) left the floor
 	well before that anyway. Any egg (voluntarily dropped or
@@ -57,9 +58,9 @@
 
 	Chasing is the one mode that doesn't use PathfindingAgent at all: a guard
 	entering it anchors its root and is driven straight at its target by
-	stepChase, one shared Heartbeat loop over every Chasing guard, at that
-	guard's own WalkSpeed. The aim point is predicted from a few frames of
-	tracked target positions plus the player's ping, because the position the
+	stepChase, one shared Heartbeat loop over every Chasing guard, at the one
+	shared guard speed (EggGuardsConfig.WALK_SPEED). The aim point is
+	predicted from a few frames of tracked target positions plus the player's ping, because the position the
 	server reads for a client-owned character is always a little stale. The
 	same per-frame loop runs the territory leash, so leaving the floor ends a
 	chase within one Heartbeat rather than one think.
@@ -77,9 +78,7 @@ local RunService = game:GetService("RunService")
 local PathfindingAgent = require(script.Parent.PathfindingAgent)
 
 --//Configs
-local CarrySpeedConfig = require(ReplicatedStorage.Shared.Configs.CarrySpeedConfig)
 local EggGuardsConfig = require(ReplicatedStorage.Shared.Configs.EggGuardsConfig)
-local PainPointOffersConfig = require(ReplicatedStorage.Shared.Configs.PainPointOffersConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
 --//Modules
@@ -93,7 +92,6 @@ local AnimationService = require(ServerScriptService.Server.Animation.AnimationS
 local AreaEggsService = require(ServerScriptService.Server.Eggs.AreaEggsService)
 local CarryEggsService = require(ServerScriptService.Server.Eggs.CarryEggsService)
 local KnockbackService = require(ServerScriptService.Server.Combat.KnockbackService)
-local PainPointOffersService = require(ServerScriptService.Server.Monetization.PainPointOffersService)
 
 local EggGuardAssets = ReplicatedStorage.Shared.Assets.Animals
 local IceCrystalTemplate = ReplicatedStorage.Shared.Assets.IceCrystal -- Model whose PrimaryPart is the single crystal MeshPart
@@ -272,7 +270,7 @@ local function getPredictedPosition(part: BasePart, player: Player?, fromPositio
 
 	-- Two clamps, tighter one wins. CHASE_MAX_PREDICTION stops a sharp turn
 	-- from flinging the aim point wide; the distance clamp stops it from
-	-- crossing behind the guard. Players run at WalkSpeed 50 and up, so the
+	-- crossing behind the guard. Players run at WalkSpeed 50, so the
 	-- raw offset is routinely 10+ studs - without this, a carrier closing in
 	-- puts the aim point on the far side of the guard and it turns around and
 	-- sprints away from someone standing right in front of it. Leaving
@@ -479,29 +477,21 @@ local function playWakeUpCues(state, target: BasePart)
 	end)
 end
 
--- The guard's base chase speed (studs/s), before stepChase's distance bonus.
--- WalkSpeed still comes off the Humanoid even though the Humanoid isn't
--- moving anything: it's where each species' speed is authored (the Goose is
--- deliberately faster than the Chicken).
-local function getChaseSpeed(state): number
-	return (state.humanoid and state.humanoid.WalkSpeed or 16) * EggGuardsConfig.CHASE_SPEED_MULTIPLIER
+-- The guard's chase speed (studs/s) - one shared speed for every species
+-- (EggGuardsConfig.WALK_SPEED), the same one its Humanoid walks at.
+local function getChaseSpeed(): number
+	return EggGuardsConfig.WALK_SPEED * EggGuardsConfig.CHASE_SPEED_MULTIPLIER
 end
 
--- Ragdolls/knocks the target back, force-drops whatever egg they're carrying,
--- puts them on this guard's catch cooldown and sends the guard straight home
--- - called once a Chasing guard gets within CATCH_DISTANCE. Only carriers are
--- ever chased, and the carrier drops every egg wherever it came from. A
--- foreign-area egg then just lies there for a player to pick
--- back up - getClosestDroppedEggInArea's origin check means this guard never
--- tries to restock it into a nest that isn't its own.
+-- Ragdolls/shoves the target toward the bases, force-drops whatever egg
+-- they're carrying, puts them on this guard's catch cooldown and sends the
+-- guard straight home - called once a Chasing guard gets within
+-- CATCH_DISTANCE. Only carriers are ever chased, and the carrier drops every
+-- egg wherever it came from. A foreign-area egg then just lies there for a
+-- player to pick back up - getClosestDroppedEggInArea's origin check means
+-- this guard never tries to restock it into a nest that isn't its own.
 local function catchTarget(state, target: BasePart)
 	local rig = target.Parent :: Model
-
-	-- Read before the drop clears it: the eggs' slowdown is part of why they
-	-- got caught, so the Speed offer below has to cover it. The slowest one is
-	-- what was actually setting their speed (see TreadmillService).
-	local carriedEgg = AreaEggsService.GetSlowestCarried(rig)
-	local carryModifier = CarrySpeedConfig.GetModifier(carriedEgg and carriedEgg:GetAttribute("Area"))
 
 	CarryEggsService.ForceDropEggs(rig)
 
@@ -511,14 +501,17 @@ local function catchTarget(state, target: BasePart)
 	if victim then
 		Notify.Send(victim, "error", "A guard caught you!")
 		Net:RemoteEvent(RemoteConfig.UIEffects.FlashScreen.Name):FireClient(victim, "Red")
-		PainPointOffersService.OfferSpeed(victim, getChaseSpeed(state), carryModifier, PainPointOffersConfig.CAUGHT_PROMPT_DELAY)
 	end
 
-	KnockbackService.RagdollAndKnockback(
+	-- A fixed shove toward the bases rather than away from the guard: away
+	-- from the guard could point off the far edge of the floor and out of
+	-- the map.
+	KnockbackService.RagdollAndPush(
 		rig,
-		state.root.Position,
-		EggGuardsConfig.KNOCKBACK_FORCE,
-		EggGuardsConfig.KNOCKBACK_UPWARD_FORCE,
+		EggGuardsConfig.KNOCKBACK_DIRECTION,
+		EggGuardsConfig.KNOCKBACK_DISTANCE,
+		EggGuardsConfig.KNOCKBACK_PUSH_TIME,
+		EggGuardsConfig.KNOCKBACK_ARC_HEIGHT,
 		EggGuardsConfig.STUN_DURATION
 	)
 
@@ -629,16 +622,7 @@ local function moveChasingGuard(state, deltaTime: number)
 	end
 	local direction = flat / flatDistance
 
-	local speed = getChaseSpeed(state)
-
-	local chaseMulti
-	if flatDistance < EggGuardsConfig.NORMAL_SPEED_AT then
-		chaseMulti = 1
-	else
-		chaseMulti = math.max(flatDistance / EggGuardsConfig.INCREASE_SPEED_EVERY,1)
-	end
-
-	speed += chaseMulti
+	local speed = getChaseSpeed()
 	-- Clamped to the remaining distance: stepping past the aim point every
 	-- frame is what would make a guard jitter back and forth on top of it.
 	local step = math.min(speed * deltaTime, flatDistance)
@@ -1004,6 +988,12 @@ local function spawnEggGuardAt(part: BasePart)
 		agentParams = params,
 		registry = guardStates,
 	})
+
+	-- One speed for every species, overriding whatever the template authored,
+	-- so the walk to an egg / back home matches the chase.
+	if state.humanoid then
+		state.humanoid.WalkSpeed = EggGuardsConfig.WALK_SPEED
+	end
 
 	state.mode = "Idle"
 	state.model:SetAttribute("Mode", "Idle")

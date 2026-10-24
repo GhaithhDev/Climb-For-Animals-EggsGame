@@ -1,6 +1,8 @@
 local ClimbConfig = {}
 
-ClimbConfig.ClimbSpeedModifier = 1.5 -- multiplier on WalkSpeed while climbing
+-- Multiplier on the Speed-stat climb curve (WalkSpeedConfig.ComputeClimbSpeed);
+-- the result is what Humanoid.WalkSpeed is set to while climbing.
+ClimbConfig.ClimbSpeedModifier = 1.5
 -- Sideways movement on the ladder: this fraction of the vertical climb speed,
 -- but never faster than MaxSidewaysSpeed (studs/s). The cap is what matters at
 -- high Speed stats - the ladder is ~31 studs wide.
@@ -21,7 +23,7 @@ ClimbConfig.ForceStopSuppression = 1
 -- Studs of drift between the root part and the climb's own targetCFrame that can only
 -- mean something outside ClimbMovement moved the character. Normal drift is sub-stud
 -- (AlignPosition Responsiveness 200); the largest legitimate per-frame step is
--- WalkSpeed * ClimbSpeedModifier * dt.
+-- the climb speed (ComputeClimbSpeed * ClimbSpeedModifier) * dt.
 ClimbConfig.ExternalMoveThreshold = 12
 
 -- Number attribute on each ladder hitbox (Tags.ClimbPart): the Y of the whole

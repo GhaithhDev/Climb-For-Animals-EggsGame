@@ -3,6 +3,9 @@
 --they land on the ground under the stacked areas (below the first area's
 --floor, off the ladder). Standing on an area's floor doesn't count - that's
 --where eggs are picked up - so a run ends by getting back down to the ground.
+--Falling off the map (ZoneConfig.FALL_OUT_DEPTH under the ground) counts as
+--landing too: the eggs are claimed and the player is teleported home rather
+--than left to die at FallenPartsDestroyHeight and lose them.
 
 --//Services
 local Players = game:GetService("Players")
@@ -11,6 +14,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 --//Configs
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
+local WorldConfig = require(ReplicatedStorage.Shared.Configs.WorldConfig)
 local ZoneConfig = require(ReplicatedStorage.Shared.Configs.ZoneConfig)
 
 --//Packages
@@ -26,6 +30,10 @@ local AreaEggsService = require(ServerScriptService.Server.Eggs.AreaEggsService)
 local CarryEggsService = require(ServerScriptService.Server.Eggs.CarryEggsService)
 local InventoryService = require(ServerScriptService.Server.Inventory.InventoryService)
 local StaminaService = require(ServerScriptService.Server.Climb.StaminaService)
+-- Injected in Start() from Services rather than require()d: it reaches
+-- PlotAssignment -> GrowingEggsService -> NestResetService, which requires
+-- this module.
+local PlayerTeleportService
 
 local ZoneTrackerService = {}
 
@@ -103,6 +111,8 @@ function ZoneTrackerService.GetPlayerZone(player: Player): string?
 end
 
 function ZoneTrackerService.Start(Services)
+	PlayerTeleportService = Services.PlayerTeleportService
+
 	local border = workspace.Functional.ZoneBorders:WaitForChild("AnimalsBasesAreas") :: BasePart
 	borderPart = border
 
@@ -119,6 +129,17 @@ function ZoneTrackerService.Start(Services)
 				local rig = player.Character
 				local rootPart = rig and rig:FindFirstChild("HumanoidRootPart") :: BasePart?
 				if not rig or not rootPart then
+					continue
+				end
+
+				-- Fell off the map: bank whatever they were carrying, then send
+				-- them home instead of waiting for the void to kill them.
+				if rootPart.Position.Y < WorldConfig.GroundHeight - ZoneConfig.FALL_OUT_DEPTH then
+					local humanoid = rig:FindFirstChildOfClass("Humanoid")
+					if humanoid and humanoid.Health > 0 then
+						ClaimCarriedEggIfAny(player, rig)
+						PlayerTeleportService.TeleportToBase(player)
+					end
 					continue
 				end
 

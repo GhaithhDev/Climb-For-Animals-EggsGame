@@ -4,10 +4,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ClimbConfig = require(ReplicatedStorage.Shared.Configs.ClimbConfig)
 local StaminaConfig = require(ReplicatedStorage.Shared.Configs.StaminaConfig)
+local WalkSpeedConfig = require(ReplicatedStorage.Shared.Configs.WalkSpeedConfig)
 local WorldConfig = require(ReplicatedStorage.Shared.Configs.WorldConfig)
 local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
 local StaminaAreas = require(ReplicatedStorage.Shared.Modules.StaminaAreas)
 local AnimationController = require(script.Parent.Parent.Animation.AnimationController)
+local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
 local StaminaController = require(script.Parent.StaminaController)
 
 local ClimbMovement = {}
@@ -36,6 +38,12 @@ local targetCFrame: CFrame = CFrame.identity
 local startedClimbAt = 0
 local suppressedUntil = 0
 local climbContainerBottom = nil
+-- The climb speed from the Speed stat, set at StartClimb and again whenever
+-- Speed changes mid-climb (RefreshClimbSpeed), and written onto
+-- Humanoid.WalkSpeed for the climb's duration. ClimbLoop reads this copy, not
+-- the Humanoid, so a server write to WalkSpeed mid-climb (a stun restore)
+-- can't change how fast they climb.
+local climbWalkSpeed = WalkSpeedConfig.WALK_SPEED
 -- Set while the initial push is carrying the climber up: the height it stops at.
 local boostTargetY: number? = nil
 local boostHighlight: Highlight? = nil
@@ -95,6 +103,18 @@ local function ToggleCharaterCollisions(state)
 			descendant:SetAttribute("OriginalCollide",descendant.CanCollide)
 		end
 		descendant.CanCollide = state and descendant:GetAttribute("OriginalCollide") or false
+	end
+end
+
+-- WalkSpeed is the climb speed for as long as a climb lasts; EndClimb puts the
+-- constant walk speed back. The Speed stat (trained on the treadmill) only
+-- ever reaches movement through here.
+local function RefreshClimbSpeed()
+	local speedStat = PlayerDataClient.Get("Speed")
+	climbWalkSpeed = WalkSpeedConfig.ComputeClimbSpeed(if typeof(speedStat) == "number" then speedStat else 0)
+		* ClimbConfig.ClimbSpeedModifier
+	if humanoid then
+		humanoid.WalkSpeed = climbWalkSpeed
 	end
 end
 
@@ -161,7 +181,7 @@ local function ClimbLoop(dt: number)
 		EndBoost()
 		boostGraceUntil = os.clock() + BOOST_DRIFT_GRACE
 	end
-	local pushSpeed = humanoid.WalkSpeed * ClimbConfig.ClimbSpeedModifier * ClimbConfig.BoostSpeedMultiplier
+	local pushSpeed = climbWalkSpeed * ClimbConfig.BoostSpeedMultiplier
 	local boostSpeed = if boostTargetY then pushSpeed else 0
 	-- The root's tracking lag outlives the push by a moment: the target stops dead,
 	-- the root is still up to pushSpeed / POSITION_RESPONSIVENESS behind it.
@@ -206,7 +226,7 @@ local function ClimbLoop(dt: number)
 	local climbSpeed = if boostTargetY
 		then math.min(boostSpeed, (boostTargetY - targetCFrame.Position.Y) / dt)
 		elseif StaminaController.IsTired() then StaminaConfig.TIRED_CLIMB_SPEED
-		else humanoid.WalkSpeed * ClimbConfig.ClimbSpeedModifier
+		else climbWalkSpeed
 	-- Sideways is its own, slower speed with a hard cap, so a high Speed stat
 	-- can't fling the climber off the edge of the ladder with a tap.
 	local sidewaysSpeed = math.min(
@@ -311,6 +331,8 @@ function ClimbMovement.StartClimb(hitbox: BasePart)
 	targetCFrame = CFrame.new(
 		Vector3.new(rootPart.Position.X, rootPart.Position.Y, wallBack.Z)
 	) * hitbox.CFrame.Rotation * CFrame.Angles(0, 2 * math.pi, 0)
+	RefreshClimbSpeed()
+
 	-- Stop the Humanoid from driving the body
 	humanoid.AutoRotate = false
 	SetStatesEnabled(false)
@@ -383,6 +405,7 @@ function ClimbMovement.EndClimb(pushOff: boolean?, skipJump: boolean?)
 	end
 
 	if humanoid then
+		humanoid.WalkSpeed = WalkSpeedConfig.WALK_SPEED
 		SetStatesEnabled(true)
 		humanoid.AutoRotate = true
 		if humanoid.Health > 0 then
@@ -452,6 +475,14 @@ function ClimbMovement.Start()
 		task.spawn(OnCharacterAdded, localPlayer.Character)
 	end
 	localPlayer.CharacterAdded:Connect(OnCharacterAdded)
+
+	-- A Speed gain mid-climb (a pack, a reward) speeds the climb up on the spot
+	-- rather than waiting for the next one.
+	PlayerDataClient.Observe("Speed", function()
+		if isClimbing then
+			RefreshClimbSpeed()
+		end
+	end)
 end
 
 return ClimbMovement

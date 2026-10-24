@@ -81,16 +81,23 @@ local function GetRig(player: Player): (Model?, Humanoid?, BasePart?)
 	return rig, humanoid, rootPart
 end
 
+-- The player's own base: the plot's PlotSpawnLocations part. nil until they
+-- have a plot and it's built.
+local function GetBaseCFrame(player: Player): CFrame?
+	local plotFolder = PlotAssignment.GetOwnedPlotFolder(player)
+	local plotNumber = plotFolder and PlotBaseSpawner.GetPlotNumber(plotFolder)
+	local spawnLocation = plotNumber and PlotBaseSpawner.GetSpawnLocation(plotNumber)
+	return spawnLocation and spawnLocation.CFrame
+end
+
 local function ResolveMarkerCFrame(player: Player, destination: string): CFrame?
 	if destination == TeleportConfig.Destinations.Pen then
-		local plotFolder = PlotAssignment.GetOwnedPlotFolder(player)
-		local plotNumber = plotFolder and PlotBaseSpawner.GetPlotNumber(plotFolder)
-		local spawnLocation = plotNumber and PlotBaseSpawner.GetSpawnLocation(plotNumber)
-		if not spawnLocation then
+		local baseCFrame = GetBaseCFrame(player)
+		if not baseCFrame then
 			Notify.Send(player, "error", "Your base isn't ready yet!")
 			return nil
 		end
-		return spawnLocation.CFrame
+		return baseCFrame
 	end
 
 	local folder = GetMarkerFolder()
@@ -195,6 +202,18 @@ function PlayerTeleportService.TeleportToCFrame(player: Player, markerCFrame: CF
 	rootPart.AssemblyAngularVelocity = Vector3.zero
 	rig:PivotTo(LandingCFrame(markerCFrame, rig, humanoid, rootPart))
 	return true
+end
+
+-- Sends the player home to their own base, or to the world SpawnLocation if
+-- the base isn't ready. No cooldown or carrying check - ZoneTrackerService
+-- uses it to rescue someone who fell off the map, after banking their eggs.
+function PlayerTeleportService.TeleportToBase(player: Player): boolean
+	local spawnLocation = Workspace:FindFirstChildWhichIsA("SpawnLocation")
+	local destination = GetBaseCFrame(player) or (spawnLocation and spawnLocation.CFrame)
+	if not destination then
+		return false
+	end
+	return PlayerTeleportService.TeleportToCFrame(player, destination)
 end
 
 function PlayerTeleportService.Start()

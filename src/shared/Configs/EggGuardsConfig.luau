@@ -12,10 +12,12 @@ EggGuardsConfig.ARRIVE_EPSILON = 3 -- treated as "arrived back at spawn"
 EggGuardsConfig.RECORD_Y_AFTER = 5 -- record the y position of the guard after 5 seconds of it's spawn
 -- Chase movement: a Chasing guard is driven directly by CFrame every Heartbeat
 -- (EggGuardsService.stepChase), not by the Humanoid or pathfinding.
-EggGuardsConfig.CHASE_SPEED_MULTIPLIER = 1 -- scales each guard's own Humanoid.WalkSpeed
+-- Every guard, whatever the species, moves at this one speed (studs/s) - set on
+-- its Humanoid at spawn for pathfinding, and the chase's own speed below.
+-- Deliberately well under WalkSpeedConfig.WALK_SPEED so anyone can outrun one.
+EggGuardsConfig.WALK_SPEED = 20
+EggGuardsConfig.CHASE_SPEED_MULTIPLIER = 1 -- scales WALK_SPEED while chasing
 EggGuardsConfig.CHASE_TURN_SPEED = 12 -- max radians/sec the guard can rotate while chasing
-EggGuardsConfig.NORMAL_SPEED_AT = 100
-EggGuardsConfig.INCREASE_SPEED_EVERY = 1.5 --this means that the speed will increase a stud per second for every 3 stud of distance (only for chasing)
 
 -- Target prediction: a player's character is network-owned by their client, so
 -- the position the server reads is stale by roughly their ping. The chase aims
@@ -73,8 +75,16 @@ EggGuardsConfig.RETRIEVE_DISTANCE = 3
 -- carrying. Guards only chase players carrying an egg (from any area).
 EggGuardsConfig.CATCH_DISTANCE = 4
 EggGuardsConfig.STUN_DURATION = .5
-EggGuardsConfig.KNOCKBACK_FORCE = 145
-EggGuardsConfig.KNOCKBACK_UPWARD_FORCE = 15
+-- The catch shove (KnockbackService.RagdollAndPush) is a fixed distance in a
+-- fixed direction rather than a force, so it lands the same every time. +Z is
+-- toward the bases (ZoneTrackerService: Z past the AnimalsBasesAreas border is
+-- Bases), the one way off a floor that doesn't risk throwing them off the map.
+EggGuardsConfig.KNOCKBACK_DIRECTION = Vector3.new(0, 0, 1)
+EggGuardsConfig.KNOCKBACK_DISTANCE = 60 -- studs pushed horizontally
+-- The shove is one arc: off the ground, ARC_HEIGHT studs up exactly halfway
+-- through PUSH_TIME, and back down to the starting height as it ends.
+EggGuardsConfig.KNOCKBACK_ARC_HEIGHT = 10 -- studs up at the arc's peak
+EggGuardsConfig.KNOCKBACK_PUSH_TIME = 0.3 -- seconds the whole arc takes; keep <= STUN_DURATION
 
 -- Seconds a guard ignores the player it just caught. Presence alone starts a
 -- chase, so without this the victim - still standing in the area, still a

@@ -13,13 +13,12 @@
 	     re-anchored every Heartbeat) until they jump, gaining
 	     TreadmillConfig.Levels[TreadmillLevel].SpeedPerSecond into
 	     PlayerData.Speed every SPEED_TICK_INTERVAL while locked.
-	  3. WalkSpeed: independent of standing on a treadmill, every character's
-	     Humanoid.WalkSpeed always reflects PlayerData.Speed via
-	     WalkSpeedConfig.ComputeWalkSpeed, applied on CharacterAdded and
-	     re-applied whenever Speed changes - scaled down while they're escaping
-	     with an egg, by the egg's own area (CarrySpeedConfig). This service is
-	     the only writer of a player's WalkSpeed, so anything that changes what
-	     they're carrying calls ApplySpeed rather than touching the Humanoid.
+	  3. WalkSpeed: every character walks at the constant
+	     WalkSpeedConfig.WALK_SPEED, applied on CharacterAdded and re-applied
+	     after a treadmill lock or a stun. PlayerData.Speed only drives climb
+	     speed (ClimbMovement swaps WalkSpeed for it on the client while
+	     climbing). This is the only server writer of a player's WalkSpeed, so
+	     callers ask via ApplySpeed rather than touching the Humanoid.
 	  4. x2 boost: RequestX2Boost (fired by X2TreadmillController's tap button)
 	     doubles the per-tick gain for TreadmillConfig.X2Boost.DURATION and
 	     speeds up the run animation to match. Lock state and boost state are
@@ -43,7 +42,6 @@ local AdminService
 local SpeedBoostService
 local RebirthService
 --//Configs
-local CarrySpeedConfig = require(ReplicatedStorage.Shared.Configs.CarrySpeedConfig)
 local PlotConfig = require(ReplicatedStorage.Shared.Configs.PlotConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local TreadmillConfig = require(ReplicatedStorage.Shared.Configs.TreadmillConfig)
@@ -59,11 +57,6 @@ local Net = require(ReplicatedStorage.Shared.Packages.Net)
 --//Services
 local AffordabilityService = require(ServerScriptService.Server.Currency.AffordabilityService)
 local AnimationService = require(ServerScriptService.Server.Animation.AnimationService)
--- The carried-egg registry, read straight off AreaEggsService rather than
--- through CarryEggsService: that one requires this service (to ask for a
--- WalkSpeed recompute the moment a carry starts or ends), so requiring it back
--- would close a cycle. AreaEggsService owns the table either way.
-local AreaEggsService = require(ServerScriptService.Server.Eggs.AreaEggsService)
 local CurrencyService = require(ServerScriptService.Server.Currency.CurrencyService)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
 local KnockbackService = require(ServerScriptService.Server.Combat.KnockbackService)
@@ -122,23 +115,6 @@ end
 -- WalkSpeed
 ------------------------------------------------------------------------
 
--- How much the eggs they're escaping with slow them, by the area the harshest
--- one came from (CarrySpeedConfig). 1 for empty hands, and for an egg whose
--- area has no entry configured.
---
--- Deliberately the slowest egg rather than the product of all of them: the
--- carry-capacity upgrade is bought to haul more per run, and stacking 0.6 five
--- times would leave a full load unable to outrun any guard. WalkSpeedConfig's
--- curve is tuned around escaping an area's guard while carrying its egg, and
--- that stays true whether you hold one or five.
-local function GetCarrySpeedModifier(character: Model): number
-	local egg = AreaEggsService.GetSlowestCarried(character)
-	if not egg then
-		return 1
-	end
-	return CarrySpeedConfig.GetModifier(egg:GetAttribute("Area"))
-end
-
 local function ApplyWalkSpeed(player: Player)
 	if lockedPlayers[player] then
 		return -- the lock loop owns WalkSpeed (forced to 0) while locked
@@ -149,13 +125,10 @@ local function ApplyWalkSpeed(player: Player)
 		return
 	end
 
-	local walkSpeed = WalkSpeedConfig.ComputeWalkSpeed(DataManager.Get(player, "Speed") or 1)
-		* GetCarrySpeedModifier(character)
+	local walkSpeed = WalkSpeedConfig.WALK_SPEED
 
 	-- A stun owns the Humanoid's WalkSpeed until it hands back the snapshot it
-	-- took on the first hit, so writing it here would be undone on restore -
-	-- and undone to the speed from *before* the egg changed hands, leaving
-	-- someone who picked up or lost an egg mid-ragdoll on the wrong speed.
+	-- took on the first hit, so writing it here would be undone on restore.
 	-- Correcting the snapshot is what actually sticks.
 	if KnockbackService.IsStunned(character) then
 		KnockbackService.UpdateStunnedWalkSpeed(character, walkSpeed)

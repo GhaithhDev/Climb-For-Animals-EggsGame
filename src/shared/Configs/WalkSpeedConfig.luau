@@ -1,16 +1,16 @@
 local WalkSpeedConfig = {}
 
--- Speed-stat -> Humanoid.WalkSpeed breakpoints: WALKSPEED_FROM_SPEED[walkSpeed]
--- is the Speed stat required to reach that WalkSpeed. ComputeWalkSpeed
--- linearly interpolates between consecutive breakpoints (clamped outside the
--- table's range) - each later breakpoint demands a far larger Speed jump than
--- the last, so progress naturally decelerates without a separate asymptotic
--- curve.
---
--- One breakpoint per area: each WalkSpeed is what escaping that area's guard
--- cleanly takes while carrying its egg (guard WalkSpeed / CarrySpeedConfig,
--- plus the chase's catch-up margin), so each area's Speed requirement is the
--- round number beside it. Top speed stays well above AncientLands' need.
+-- Everyone's ground speed (Humanoid.WalkSpeed), constant - the Speed stat no
+-- longer touches it. TreadmillService applies it; ClimbMovement swaps it for
+-- the climb speed below while on a ladder and puts this back after.
+WalkSpeedConfig.WALK_SPEED = 50
+
+-- Speed-stat -> base climb speed breakpoints: WALKSPEED_FROM_SPEED[climbSpeed]
+-- is the Speed stat required to reach that climb speed (before
+-- ClimbConfig.ClimbSpeedModifier). ComputeClimbSpeed linearly interpolates
+-- between consecutive breakpoints (clamped outside the table's range) - each
+-- later breakpoint demands a far larger Speed jump than the last, so progress
+-- naturally decelerates without a separate asymptotic curve.
 WalkSpeedConfig.WALKSPEED_FROM_SPEED = {
 	[50] = 0, -- GreenFields, WetLands
 	[74] = 40_000, -- SandLands
@@ -31,7 +31,7 @@ table.sort(sortedBreakpoints, function(a, b)
 	return a.Speed < b.Speed
 end)
 
-function WalkSpeedConfig.ComputeWalkSpeed(speed: number): number
+function WalkSpeedConfig.ComputeClimbSpeed(speed: number): number
 	local first = sortedBreakpoints[1]
 	if speed <= first.Speed then
 		return first.WalkSpeed
@@ -53,7 +53,7 @@ function WalkSpeedConfig.ComputeWalkSpeed(speed: number): number
 	return last.WalkSpeed
 end
 
--- The inverse of ComputeWalkSpeed: the Speed stat needed to reach walkSpeed.
+-- The inverse of ComputeClimbSpeed: the Speed stat needed to reach walkSpeed.
 -- Clamped the same way - anything past the last breakpoint returns that
 -- breakpoint's Speed, since no stat goes faster.
 function WalkSpeedConfig.ComputeSpeedForWalkSpeed(walkSpeed: number): number

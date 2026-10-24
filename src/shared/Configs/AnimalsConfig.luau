@@ -369,6 +369,34 @@ AnimalsConfig.LOCOMOTION_STEP = 0.2
 AnimalsConfig.REPATH_DISTANCE = 4
 AnimalsConfig.ARRIVE_EPSILON = 1.5
 
+-- Happy state: right after an animal is placed into the base (click-placed or
+-- equipped from the EquipAnimals UI - not on rejoin or after a ride), it runs
+-- laps around its owner, hopping the whole way, with a speech bubble over its
+-- head, then goes back to wandering.
+AnimalsConfig.HAPPY_DURATION = 5
+AnimalsConfig.HAPPY_RUN_SPEED = 22
+-- Studs between the owner and the animal's edge - the animal's own half-width
+-- is added on top, so a big animal's lap doesn't clip through the player.
+AnimalsConfig.HAPPY_CIRCLE_RADIUS = 5
+-- How far around the circle (degrees) each steering target is aimed. Larger
+-- keeps the animal from catching its target between locomotion steps; the
+-- steering compensates so the lap still holds HAPPY_CIRCLE_RADIUS.
+AnimalsConfig.HAPPY_LEAD_ANGLE = 60
+-- Jump strength while happy - hops on every landing. The template's own
+-- JumpPower comes back once the happy state ends.
+AnimalsConfig.HAPPY_JUMP_POWER = 30
+-- Owner must be within this many studs (horizontally) of where the animal was
+-- placed for it to get happy at all - an animal equipped from the UI while its
+-- owner is across the map stays put - and wandering further away mid-lap ends
+-- it early, so it never chases them out of the base.
+AnimalsConfig.HAPPY_MAX_DISTANCE = 60
+-- One is picked at random per happy animal.
+AnimalsConfig.HAPPY_TEXTS = { "Mama!", "Pappa!" }
+-- Speech bubble size relative to the StatsGui billboard it sits above (which
+-- itself scales with the animal), so it reads the same on every animal size.
+AnimalsConfig.HAPPY_BUBBLE_WIDTH_RATIO = 0.65
+AnimalsConfig.HAPPY_BUBBLE_HEIGHT_RATIO = 0.45
+
 AnimalsConfig.SHOWCASE_SPIN_STEPS = 4
 AnimalsConfig.SHOWCASE_SPIN_TIME = 3
 AnimalsConfig.SHOWCASE_SPIN_SPEED = 90

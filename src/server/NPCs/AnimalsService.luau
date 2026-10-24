@@ -25,6 +25,7 @@ local PathfindingAgent = require(script.Parent.PathfindingAgent)
 
 --//Configs
 local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
+local AnimationsConfig = require(ReplicatedStorage.Shared.Configs.Animations.AnimationsConfig)
 local BaseUpgradesConfig = require(ReplicatedStorage.Shared.Configs.BaseUpgradesConfig)
 local BoostPassesConfig = require(ReplicatedStorage.Shared.Configs.BoostPassesConfig)
 local GrowingEggsConfig = require(ReplicatedStorage.Shared.Configs.GrowingEggsConfig)
@@ -34,6 +35,7 @@ local WeightConfig = require(ReplicatedStorage.Shared.Configs.WeightConfig)
 
 --//Packages
 local AnimalStatsGui = require(ReplicatedStorage.Shared.Packages.AnimalStatsGui)
+local HappyBubbleGui = require(ReplicatedStorage.Shared.Packages.HappyBubbleGui)
 local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 
@@ -128,6 +130,18 @@ local function CountBaseAnimals(baseAnimals): number
 		count += 1
 	end
 	return count
+end
+
+-- Publishes CountBaseAnimals as the BASE_ANIMAL_COUNT_ATTRIBUTE Player
+-- attribute (see BaseUpgradesConfig). Called after every write to
+-- PlayerData.BaseAnimals - all of which live in this file - plus once on
+-- restore, so the client's base-full check sees exactly what the server's does.
+local function SyncBaseAnimalCount(player: Player)
+	local baseAnimals = DataManager.Get(player, "BaseAnimals")
+	player:SetAttribute(
+		BaseUpgradesConfig.BASE_ANIMAL_COUNT_ATTRIBUTE,
+		if baseAnimals then CountBaseAnimals(baseAnimals) else nil
+	)
 end
 
 -- Shared by both routes into BaseAnimals (in-world click and the EquipAnimals
@@ -386,7 +400,8 @@ local function horizontalDistance(a: Vector3, b: Vector3): number
 end
 
 -- Stops the outgoing mode's animation and resumes the incoming one, via
--- state.animations (only "Wandering" has an entry - Idle plays nothing).
+-- state.animations ("Wandering", plus "Happy" once StartHappy has run - Idle
+-- plays nothing).
 local function setMode(state, newMode: string)
 	if state.mode == newMode then
 		return
@@ -404,9 +419,119 @@ local function setMode(state, newMode: string)
 	end
 end
 
+-- Kicks off the just-placed celebration (see AnimalsConfig.HAPPY_*): laps
+-- around `player` at run speed, hopping, wearing a HappyBubbleGui. Skipped
+-- when the owner isn't around to be circled - the animal just starts out
+-- idle like any other.
+local function StartHappy(state, player: Player)
+	local humanoid = state.humanoid
+	local character = player.Character
+	local ownerRoot = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not (humanoid and ownerRoot) then
+		return
+	end
+	if horizontalDistance(ownerRoot.Position, state.spawnCenter) > AnimalsConfig.HAPPY_MAX_DISTANCE then
+		return
+	end
+
+	state.happyOwnerRoot = ownerRoot
+	state.happyUntil = os.clock() + AnimalsConfig.HAPPY_DURATION
+	state.happyRadius = AnimalsConfig.HAPPY_CIRCLE_RADIUS + getAgentRadius(state.model)
+	state.happyDirection = if math.random() < 0.5 then 1 else -1
+	state.normalJumpPower = humanoid.JumpPower
+
+	humanoid.WalkSpeed = AnimalsConfig.HAPPY_RUN_SPEED
+	humanoid.UseJumpPower = true
+	humanoid.JumpPower = AnimalsConfig.HAPPY_JUMP_POWER
+
+	-- Most animals have no Run track - those play their Walk sped up to match
+	-- the run speed instead. The speed-up needs no undoing: the next Resume of
+	-- Walk (setMode into Wandering) re-Plays it at normal speed.
+	local animalName = state.model.Name
+	local runAnimation = `{animalName}Run`
+	local hasRun = AnimationsConfig[runAnimation] ~= nil
+	state.animations.Happy = if hasRun then runAnimation else state.animations.Wandering
+	if hasRun then
+		-- Same warm-up the Walk track gets in SpawnBaseAnimal: setMode only
+		-- ever Resumes, which needs the track loaded on every client first.
+		AnimationService.Play(state.model, runAnimation, true, Enum.AnimationPriority.Movement)
+		AnimationService.Stop(state.model, runAnimation)
+	end
+	setMode(state, "Happy")
+	if not hasRun then
+		AnimationService.AdjustSpeed(state.model, state.animations.Happy, AnimalsConfig.HAPPY_RUN_SPEED / AnimalsConfig.WALK_SPEED)
+	end
+
+	local texts = AnimalsConfig.HAPPY_TEXTS
+	state.happyBubble = HappyBubbleGui.Attach(state.model, texts[math.random(#texts)], state.root)
+end
+
+local function EndHappy(state)
+	state.happyOwnerRoot = nil
+	if state.happyBubble then
+		state.happyBubble:Destroy()
+		state.happyBubble = nil
+	end
+
+	local humanoid = state.humanoid
+	if humanoid then
+		humanoid.WalkSpeed = AnimalsConfig.WALK_SPEED
+		humanoid.JumpPower = state.normalJumpPower
+	end
+
+	setMode(state, "Idle")
+	state.nextWanderAt = os.clock()
+		+ AnimalsConfig.WANDER_INTERVAL_MIN
+		+ math.random() * (AnimalsConfig.WANDER_INTERVAL_MAX - AnimalsConfig.WANDER_INTERVAL_MIN)
+end
+
+local function IsHappyOwnerStillHere(state): boolean
+	local ownerRoot = state.happyOwnerRoot
+	return ownerRoot ~= nil
+		and ownerRoot.Parent ~= nil
+		and horizontalDistance(ownerRoot.Position, state.spawnCenter) <= AnimalsConfig.HAPPY_MAX_DISTANCE
+end
+
+-- Steers toward a point HAPPY_LEAD_ANGLE further round the circle, re-aimed
+-- every locomotion step so the circle follows the owner as they move. The
+-- target sits at radius / cos(lead) rather than on the circle itself: a
+-- humanoid chasing a point `lead` ahead on its own circle cuts inside and
+-- settles at radius * cos(lead), so this pushes the settled lap back out to
+-- exactly happyRadius. Hops whenever it's back on the ground.
+local function LocomoteHappy(state)
+	local ownerRoot = state.happyOwnerRoot
+	if not (ownerRoot and ownerRoot.Parent) then
+		return
+	end
+
+	local center = ownerRoot.Position
+	local fromCenter = state.root.Position - center
+	local angle = if fromCenter.X * fromCenter.X + fromCenter.Z * fromCenter.Z > 0.01
+		then math.atan2(fromCenter.Z, fromCenter.X)
+		else 0
+	local lead = math.rad(AnimalsConfig.HAPPY_LEAD_ANGLE)
+	local targetAngle = angle + state.happyDirection * lead
+	local targetRadius = state.happyRadius / math.cos(lead)
+	local target = center + Vector3.new(math.cos(targetAngle), 0, math.sin(targetAngle)) * targetRadius
+
+	PathfindingAgent.MoveToward(state, target)
+
+	local humanoid = state.humanoid
+	if humanoid.FloorMaterial ~= Enum.Material.Air then
+		humanoid.Jump = true
+	end
+end
+
 local function think(state)
 	local root = state.root
 	if not root or not root.Parent then
+		return
+	end
+
+	if state.mode == "Happy" then
+		if os.clock() >= state.happyUntil or not IsHappyOwnerStillHere(state) then
+			EndHappy(state)
+		end
 		return
 	end
 
@@ -440,7 +565,9 @@ local function locomote(state)
 		return
 	end
 
-	if state.mode == "Wandering" then
+	if state.mode == "Happy" then
+		LocomoteHappy(state)
+	elseif state.mode == "Wandering" then
 		PathfindingAgent.MoveToward(state, state.wanderTarget, { repathDistance = AnimalsConfig.REPATH_DISTANCE })
 	else
 		PathfindingAgent.StopPath(state)
@@ -463,7 +590,17 @@ end
 -- captured once at hatch time) is the sole source of truth for where the
 -- animal belongs, so both call sites resolve to the same spot regardless of
 -- which way the assigned plot happens to be facing.
-function AnimalsService.SpawnBaseAnimal(plotFolder: Instance, player: Player, animalId: string, data: BaseAnimalData): Model?
+--
+-- isPlacingNow: true only for a fresh placement into the base (click-placed or
+-- equipped from the UI), which starts it off in the happy state - never for a
+-- rejoin restore or a post-ride respawn.
+function AnimalsService.SpawnBaseAnimal(
+	plotFolder: Instance,
+	player: Player,
+	animalId: string,
+	data: BaseAnimalData,
+	isPlacingNow: boolean?
+): Model?
 	local base = GetBase(plotFolder)
 	if not (base and base.PrimaryPart) then
 		return nil
@@ -546,6 +683,10 @@ function AnimalsService.SpawnBaseAnimal(plotFolder: Instance, player: Player, an
 	-- no Run track wired up for a base animal at all.
 	AnimationService.Play(state.model, state.animations.Wandering, true, Enum.AnimationPriority.Movement)
 	AnimationService.Stop(state.model, state.animations.Wandering)
+
+	if isPlacingNow then
+		StartHappy(state, player)
+	end
 
 	task.spawn(
 		PathfindingAgent.RunLoop,
@@ -721,14 +862,17 @@ function AnimalsService.ValidatePlaceAnimal(player: Player, clickedPosition: Vec
 		OffsetIsLocal = true,
 	}
 	baseAnimals[animalId] = data
+	SyncBaseAnimalCount(player)
 
 	TutorialService.CompleteSection(player,"PlacePet")
-	AnimalsService.SpawnBaseAnimal(plotFolder, player, animalId, data)
+	AnimalsService.SpawnBaseAnimal(plotFolder, player, animalId, data, true)
 end
 
 -- Re-spawns every base animal saved in this player's profile - called once
 -- their plot/base is (re)assigned (join, respawn, rejoin).
 function AnimalsService.RestoreBaseAnimals(plotFolder: Instance, player: Player)
+	SyncBaseAnimalCount(player)
+
 	local baseAnimals = DataManager.Get(player, "BaseAnimals")
 	if not baseAnimals then
 		return
@@ -814,8 +958,9 @@ function AnimalsService.EquipAnimalFromInventory(player: Player, animalId: strin
 		OffsetIsLocal = true,
 	}
 	baseAnimals[animalId] = data
+	SyncBaseAnimalCount(player)
 
-	AnimalsService.SpawnBaseAnimal(plotFolder, player, animalId, data)
+	AnimalsService.SpawnBaseAnimal(plotFolder, player, animalId, data, true)
 end
 
 -- Mirror of EquipAnimalFromInventory: moves one animal back out of the base -
@@ -834,6 +979,7 @@ function AnimalsService.UnequipBaseAnimal(player: Player, animalId: string)
 	end
 
 	baseAnimals[animalId] = nil
+	SyncBaseAnimalCount(player)
 	-- After the entry is gone, so the dismount has nothing to respawn.
 	MountService.DismountIfRiding(player, animalId)
 
