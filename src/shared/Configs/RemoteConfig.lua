@@ -221,6 +221,12 @@ return {
 		-- StaminaConfig.UpgradeCost on both sides; the server reads the current
 		-- max fresh rather than trusting anything from the request.
 		RequestUpgrade = { Name = "RequestStaminaUpgrade", Type = "Event" },
+		-- Client to server (packIndex: number): prompts DevProducts.StaminaPack[packIndex]
+		-- (+StaminaConfig.ROBUX_PACKS[packIndex]), unless MaxStamina is already maxed.
+		RequestRobuxPack = { Name = "RequestStaminaRobuxPack", Type = "Event" },
+		-- Client to server (no args): prompts DevProducts.MaxStamina, unless
+		-- MaxStamina is already maxed.
+		RequestMaxRobux = { Name = "RequestStaminaMaxRobux", Type = "Event" },
 	},
 
 	Gifting = {

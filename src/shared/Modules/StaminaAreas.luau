@@ -2,9 +2,10 @@
 	StaminaAreas
 
 	How much stamina each area takes to climb to, and which area a given amount
-	of stamina reaches. Drain is per vertical stud (StaminaConfig), so an area's
-	requirement is just its floor's height above the ladder bottom
-	(WorldConfig.GroundHeight) over STUDS_PER_STAMINA.
+	of stamina reaches. Drain is per vertical stud (StaminaConfig), but the
+	initial push (ClimbConfig.Boost*) up to BoostTopY is free, so an area's
+	requirement is its floor's height above the push's top over
+	STUDS_PER_STAMINA.
 
 	Floor heights come from the Workspace.Functional.SpawnEggFloors.<Area>
 	parts, but read off the folder's AreaHeight_<Area> attributes, which
@@ -16,6 +17,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local ClimbConfig = require(ReplicatedStorage.Shared.Configs.ClimbConfig)
 local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 local StaminaConfig = require(ReplicatedStorage.Shared.Configs.StaminaConfig)
 local WorldConfig = require(ReplicatedStorage.Shared.Configs.WorldConfig)
@@ -36,9 +38,16 @@ function StaminaAreas.DisplayName(area: string): string
 	return (area:gsub("(%l)(%u)", "%1 %2"))
 end
 
--- Stamina needed to climb from the ladder bottom to a floor at height `y`.
-function StaminaAreas.RequiredForHeight(y: number): number
-	return math.max(math.ceil((y - WorldConfig.GroundHeight) / StaminaConfig.STUDS_PER_STAMINA), 0)
+-- Where the initial push stops: BoostDistanceFraction of the way from the
+-- ground to the first area's floor at `firstFloorY`. Climbing below it is free.
+function StaminaAreas.BoostTopForFloor(firstFloorY: number): number
+	local ground = WorldConfig.GroundHeight
+	return ground + ClimbConfig.BoostDistanceFraction * (firstFloorY - ground)
+end
+
+-- Stamina needed to climb from the push's top (`boostTop`) to a floor at height `y`.
+function StaminaAreas.RequiredForHeight(y: number, boostTop: number): number
+	return math.max(math.ceil((y - boostTop) / StaminaConfig.STUDS_PER_STAMINA), 0)
 end
 
 -- Every area with a known height, in EggsConfig.AreaOrder (lowest first).
@@ -48,17 +57,25 @@ function StaminaAreas.GetAreas(): { Area }
 	if not folder then
 		return areas
 	end
+	local boostTop = nil
 	for _, name in EggsConfig.AreaOrder do
 		local height = folder:GetAttribute(StaminaAreas.HEIGHT_ATTRIBUTE_PREFIX .. name)
 		if typeof(height) == "number" then
-			table.insert(areas, { Name = name, Height = height, Required = StaminaAreas.RequiredForHeight(height) })
+			boostTop = boostTop or StaminaAreas.BoostTopForFloor(height)
+			table.insert(areas, { Name = name, Height = height, Required = StaminaAreas.RequiredForHeight(height, boostTop) })
 		end
 	end
 	return areas
 end
 
--- The highest area a full tank of `maxStamina` climbs to from the ladder
--- bottom, or nil if not even the first one. Deliberately ignores where the
+-- Top of the initial push, or nil until the first area's height is published.
+function StaminaAreas.BoostTopY(): number?
+	local firstArea = StaminaAreas.GetAreas()[1]
+	return if firstArea then StaminaAreas.BoostTopForFloor(firstArea.Height) else nil
+end
+
+-- The highest area a full tank of `maxStamina` climbs to from the top of the
+-- initial push, or nil if not even the first one. Deliberately ignores where the
 -- player is and what they have left: it's what their max buys, the same
 -- requirement the shop's progress bar counts towards.
 function StaminaAreas.HighestReachable(maxStamina: number): string?
@@ -84,7 +101,7 @@ function StaminaAreas.AreaAtHeight(y: number): string?
 	return best
 end
 
--- The first area `maxStamina` can't reach from the ladder bottom, its
+-- The first area `maxStamina` can't reach from the push's top, its
 -- requirement, and the requirement of the area before it (0 if none) - the
 -- two ends of the shop's progress bar. nil area once everything is reachable.
 function StaminaAreas.NextArea(maxStamina: number): (string?, number, number)

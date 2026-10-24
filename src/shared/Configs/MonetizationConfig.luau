@@ -85,5 +85,16 @@ return {
 		-- consumable branch in MonetizationService.processReceipt.
 		-- PLACEHOLDER - create it in the Creator Dashboard before shipping.
 		EggCarry1 = 3716226912, -- +1 EggCarryCapacity, up to EggCarryConfig.MaxCapacity
+
+		-- The Robux Stamina Shop (Main.Frames.RobuxStaminaShop, StaminaShopService).
+		-- Persisted MaxStamina, so both register with confirmSave like EggCarry1.
+		-- PLACEHOLDER (0) - create them in the Creator Dashboard before shipping;
+		-- until then the cards toast "isn't purchasable yet".
+		StaminaPack = {
+			0, -- +StaminaConfig.ROBUX_PACKS[1] MaxStamina
+			0, -- +StaminaConfig.ROBUX_PACKS[2] MaxStamina
+			0, -- +StaminaConfig.ROBUX_PACKS[3] MaxStamina
+		},
+		MaxStamina = 0, -- MaxStamina straight to StaminaConfig.MAX_STAMINA
 	},
 }

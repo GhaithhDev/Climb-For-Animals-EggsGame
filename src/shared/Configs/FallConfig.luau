@@ -3,7 +3,7 @@
 
 	Tuning for FallController: the dive pose, trails, camera, speed lines and
 	the ground smash when a long fall (off the ladder, off an area's edge)
-	lands. Purely client-side presentation - nothing here changes gameplay.
+	lands. Client-side presentation, apart from MOVE_SPEED (steering mid-dive).
 ]]
 
 local FallConfig = {}
@@ -23,6 +23,12 @@ FallConfig.MIN_FALL_SPEED = 40
 -- fall started with (e.g. the ladder's jump-off push) is clamped to this,
 -- keeping its direction, so long falls can't carry players off the map.
 FallConfig.MAX_HORIZONTAL_SPEED = 10
+
+-- Steering while diving (studs/s). PlatformStand switches off the Humanoid's
+-- own air control, so FallController moves the character at this fixed speed
+-- toward the movement input instead. Once the player has steered, letting go
+-- stops sideways movement. Not capped by MAX_HORIZONTAL_SPEED.
+FallConfig.MOVE_SPEED = 80
 
 ------------------------------------------------------------------------
 -- Pose (no animations yet - the body is tilted with an AlignOrientation)

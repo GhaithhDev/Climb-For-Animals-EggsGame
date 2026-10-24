@@ -4,6 +4,8 @@
 	HUD.FriendBoost: shows the Cash boost the local player's friends in this server
 	are giving (PlayerData.FriendBoostPercent, owned by FriendBoostService), and its
 	Invite button opens Roblox's invite-friends prompt so there are more of them.
+	  Boost     "+<percent>%"
+	  Invite    opens the invite prompt
 ]]
 
 --//Services
@@ -47,7 +49,7 @@ function FriendBoostController.Start()
 	end)
 
 	UIRef.OnReady({ "HUD", "FriendBoost" }, function(frame)
-		label = frame :: TextLabel
+		label = frame:WaitForChild("Boost") :: TextLabel
 		local invite = frame:WaitForChild("Invite") :: GuiButton
 		invite.Activated:Connect(PromptInvite)
 		Refresh()

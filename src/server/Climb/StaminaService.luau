@@ -11,7 +11,9 @@
 	client: every Heartbeat it checks each character against the Tags.ClimbPart
 	hitboxes with the same box ClimbController.CheckHitbox uses.
 
-	  On a ladder, moving up    stamina -= rise / STUDS_PER_STAMINA, floor 0
+	  On a ladder, moving up    stamina -= rise / STUDS_PER_STAMINA, floor 0,
+	                            counting only rise above the initial push's top
+	                            (StaminaAreas.BoostTopForFloor) - the push is free
 	  On a ladder, otherwise    unchanged (sideways and down are free)
 	  Off the ladder, grounded  refilled to MaxStamina - instantly on landing,
 	                            but only at ground level (below the first
@@ -62,6 +64,9 @@ type PlayerState = {
 local states: { [Player]: PlayerState } = {}
 -- Lowest area floor height, from PublishAreaHeights; refills happen below it.
 local firstFloorY = math.huge
+-- Top of the initial push; climbing below it is free. Everything drains until
+-- the floor heights are known.
+local boostTopY = -math.huge
 local ladderParams = OverlapParams.new()
 ladderParams.FilterType = Enum.RaycastFilterType.Include
 
@@ -111,7 +116,8 @@ local function IsOnLadder(rootPart: BasePart): boolean
 	return #Workspace:GetPartBoundsInBox(rootPart.CFrame, ClimbConfig.ClimbHitbox, ladderParams) > 0
 end
 
-local function IsGrounded(character: Model, rootPart: BasePart): boolean
+-- Also how ZoneTrackerService tells a carrier has landed.
+function StaminaService.IsGrounded(character: Model, rootPart: BasePart): boolean
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { character }
@@ -137,13 +143,13 @@ local function Step()
 		state.lastY = y
 
 		if IsOnLadder(rootPart) then
-			local rise = if lastY then y - lastY else 0
+			local rise = if lastY then math.max(y, boostTopY) - math.max(lastY, boostTopY) else 0
 			if rise > 0 and state.stamina > 0 then
 				Write(player, state, math.max(state.stamina - rise / StaminaConfig.STUDS_PER_STAMINA, 0))
 			end
 		elseif
 			(StaminaConfig.REFILL_ON_AREA_FLOORS or y < firstFloorY - 1)
-			and IsGrounded(character, rootPart)
+			and StaminaService.IsGrounded(character, rootPart)
 		then
 			local max = GetMax(player)
 			if state.stamina ~= max then
@@ -181,6 +187,7 @@ local function PublishAreaHeights()
 		if floor:IsA("BasePart") then
 			floors:SetAttribute(StaminaAreas.HEIGHT_ATTRIBUTE_PREFIX .. floor.Name, floor.Position.Y)
 			firstFloorY = math.min(firstFloorY, floor.Position.Y)
+			boostTopY = StaminaAreas.BoostTopForFloor(firstFloorY)
 		end
 	end
 	for _, floor in floors:GetChildren() do

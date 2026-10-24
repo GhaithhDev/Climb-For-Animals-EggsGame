@@ -1,6 +1,8 @@
 --This service tracks which side of the map (Animals area or Bases area) each
---player is on, and notifies the inventory service when a player crosses from
---Animals into Bases while carrying an egg, so that egg gets claimed.
+--player is on, and claims a carrier's eggs into their inventory the moment
+--they land on the ground under the stacked areas (below the first area's
+--floor, off the ladder). Standing on an area's floor doesn't count - that's
+--where eggs are picked up - so a run ends by getting back down to the ground.
 
 --//Services
 local Players = game:GetService("Players")
@@ -16,11 +18,14 @@ local Net = require(ReplicatedStorage.Shared.Packages.Net)
 
 --//Modules
 local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
+local StaminaAreas = require(ReplicatedStorage.Shared.Modules.StaminaAreas)
 
 --//Services
 local FunnelAnalytics = require(ServerScriptService.Server.Analytics.FunnelAnalytics)
+local AreaEggsService = require(ServerScriptService.Server.Eggs.AreaEggsService)
 local CarryEggsService = require(ServerScriptService.Server.Eggs.CarryEggsService)
 local InventoryService = require(ServerScriptService.Server.Inventory.InventoryService)
+local StaminaService = require(ServerScriptService.Server.Climb.StaminaService)
 
 local ZoneTrackerService = {}
 
@@ -57,7 +62,7 @@ local function ClaimCarriedEggIfAny(player: Player, rig: Model)
 		InventoryService.GrantEgg(player, eggName, eggScale)
 	end
 
-	-- The world models vanish the instant they cross the border, so without
+	-- The world models vanish the instant they touch down, so without
 	-- this the reward for a whole run is a few Tools quietly appearing in the
 	-- backpack.
 	local message = if #eggs == 1 then `Secured a {firstName}!` else `Secured {#eggs} eggs!`
@@ -117,11 +122,15 @@ function ZoneTrackerService.Start(Services)
 					continue
 				end
 
-				local newZone = GetZone(rootPart, borderZ)
-				local oldZone = playerZones[player]
-				playerZones[player] = newZone
+				playerZones[player] = GetZone(rootPart, borderZ)
 
-				if oldZone == ZoneConfig.Zones.Animals and newZone == ZoneConfig.Zones.Bases then
+				-- Landed: on the ground under the areas rather than on one of
+				-- their floors (or mid-fall / on the ladder).
+				if
+					AreaEggsService.GetCarriedCount(rig) > 0
+					and StaminaAreas.AreaAtHeight(rootPart.Position.Y) == nil
+					and StaminaService.IsGrounded(rig, rootPart)
+				then
 					ClaimCarriedEggIfAny(player, rig)
 				end
 			end

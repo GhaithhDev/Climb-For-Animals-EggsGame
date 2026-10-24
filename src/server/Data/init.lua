@@ -7,7 +7,7 @@ local DataManager = require(ServerScriptService.Server.Data.Manager)
 local PROFILE_TEMPLATE = require(ServerScriptService.Server.Data.Template)
 
 local Players = game:GetService("Players")
-local Key = RunService:IsStudio() and "Studio_Store_67" or "Release_Store"
+local Key = RunService:IsStudio() and "Studio_Store_70" or "Release_Store"
 
 local PlayerStore = ProfileStore.New(Key, PROFILE_TEMPLATE)
 

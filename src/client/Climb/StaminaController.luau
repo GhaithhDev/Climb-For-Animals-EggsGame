@@ -15,7 +15,7 @@
 	                          bottom - not where they are or what's left
 	      Bar.Fill            width = stamina / max, TiredColor while tired
 	      Bar.Amount          "<stamina>/<max>"
-	      Plus                opens Main.Frames.StaminaShop
+	      Plus                opens Main.Frames.RobuxStaminaShop
 ]]
 
 --//Services
@@ -126,7 +126,7 @@ function StaminaController.Start()
 		if plus and plus:IsA("GuiButton") then
 			plus.Activated:Connect(function()
 				local shop = UIRef.Main():FindFirstChild("Frames")
-				shop = shop and shop:FindFirstChild("StaminaShop")
+				shop = shop and shop:FindFirstChild("RobuxStaminaShop")
 				if shop and shop:IsA("Frame") then
 					PopupController.Open(shop)
 				end

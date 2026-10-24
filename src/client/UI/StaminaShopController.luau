@@ -11,7 +11,7 @@
 	  Content.Amount                     "+<n> Stamina"
 	  Content.Current / Content.Next     current max -> max after buying
 	  Content.PurchaseButtons.Cash       the raised two-look button (RaisedButton)
-	  Content.PurchaseButtons.Robux      "MORE STAMINA" - UI only for now, no product
+	  Content.PurchaseButtons.Robux      "MORE STAMINA" - swaps to Main.Frames.RobuxStaminaShop
 	  Progress.Fill / Progress.Label     "<n> UPGRADES TO REACH <AREA>", filled
 	                                     from the previous area's requirement to
 	                                     the next one's (StaminaAreas.NextArea)
@@ -34,6 +34,7 @@ local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 
 --//Controllers
 local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
+local PopupController = require(script.Parent.PopupController)
 local RaisedButton = require(script.Parent.RaisedButton)
 local UIRef = require(script.Parent.UIRef)
 
@@ -64,6 +65,7 @@ function StaminaShopController.Start()
 	local progress = frame:FindFirstChild("Progress")
 	local purchaseButtons = content:WaitForChild("PurchaseButtons")
 	local cashButton = purchaseButtons:WaitForChild("Cash") :: GuiButton
+	local robuxButton = purchaseButtons:FindFirstChild("Robux")
 
 	local function Refresh()
 		local maxStamina = PlayerDataClient.Get("MaxStamina") or StaminaConfig.BASE_MAX_STAMINA
@@ -109,6 +111,16 @@ function StaminaShopController.Start()
 		end
 		Net:RemoteEvent(RemoteConfig.Stamina.RequestUpgrade.Name):FireServer()
 	end)
+
+	-- PopupController.Open closes this frame on the way, so it's a swap.
+	if robuxButton and robuxButton:IsA("GuiButton") then
+		robuxButton.Activated:Connect(function()
+			local robuxShop = frame.Parent and frame.Parent:FindFirstChild("RobuxStaminaShop")
+			if robuxShop and robuxShop:IsA("Frame") then
+				PopupController.Open(robuxShop)
+			end
+		end)
+	end
 
 	PlayerDataClient.Observe("MaxStamina", Refresh)
 	-- Cash changing only moves the can-afford colour.

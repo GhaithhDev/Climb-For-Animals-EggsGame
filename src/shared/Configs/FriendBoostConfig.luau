@@ -9,9 +9,9 @@ FriendBoostConfig.MaxFriends = math.huge -- friends that count toward the boost;
 -- Session-only PlayerData value the client reads the current percentage from.
 FriendBoostConfig.PercentValueName = "FriendBoostPercent"
 
--- HUD.FriendBoost text, given the current percentage.
+-- HUD.FriendBoost.Boost text, given the current percentage.
 function FriendBoostConfig.FormatText(percent: number): string
-	return `+ {percent}% Friend Boost`
+	return `+{percent}%`
 end
 
 return FriendBoostConfig

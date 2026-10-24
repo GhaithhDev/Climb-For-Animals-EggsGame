@@ -268,7 +268,7 @@ end
 
 -- takes the rig off carrying duty and hands the egg models back to the caller
 -- without respawning them on the ground - used when the eggs are being claimed
--- into a player's inventory (see ZoneTrackerService) rather than dropped.
+-- into a player's inventory on landing (see ZoneTrackerService) rather than dropped.
 -- Always a list, empty when the rig was carrying nothing.
 function CarryEggsService.ClaimCarriedEggs(rig: Model): { Model }
 	local claimed = table.clone(AreaEggsService.GetCarried(rig))

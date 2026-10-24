@@ -12,9 +12,10 @@
 	  Loop    holds head-down with a small wobble; trails stream off both
 	          hands, the camera eases out and widens its FOV, anime speed
 	          lines converge on the screen centre, stronger the faster it falls,
-	          and SFX.wind_loop plays looped until the fall ends. Sideways
-	          speed is capped at MAX_HORIZONTAL_SPEED so a long fall can't
-	          carry the player off the map.
+	          and SFX.wind_loop plays looped until the fall ends. Movement
+	          input steers the dive at a fixed MOVE_SPEED; without it, the
+	          drift the fall started with is capped at MAX_HORIZONTAL_SPEED
+	          so a long fall can't carry the player off the map.
 	  Land    every PreSimulation step looks ahead along the fall: when the next
 	          step would reach the ground, the character is stood upright on it
 	          with its velocity zeroed before physics ever resolves the contact -
@@ -61,8 +62,9 @@ local peakY: number? = nil -- highest point of the current airtime, before a fal
 local falling = false
 local fallStartedAt = 0
 local fallStartY = 0
-local fallYaw = CFrame.identity -- the character's facing when the fall started, yaw only
+local fallYaw = CFrame.identity -- upright facing, yaw only: where the fall started facing, then the steering direction
 local lastPosition: Vector3? = nil
+local steered = false -- the player has given movement input during this fall
 
 local attachment: Attachment? = nil
 local align: AlignOrientation? = nil
@@ -418,6 +420,7 @@ local function StartFall(fromY: number)
 	fallStartedAt = os.clock()
 	fallStartY = fromY
 	lastPosition = root.Position
+	steered = false
 
 	local look = root.CFrame.LookVector
 	local flat = Vector3.new(look.X, 0, look.Z)
@@ -488,8 +491,12 @@ local function UpdatePose()
 	local wobble = if progress >= 1
 		then math.rad(FallConfig.WOBBLE_ANGLE) * math.sin(elapsed * FallConfig.WOBBLE_SPEED * math.pi * 2)
 		else 0
+	-- Head-down, the forward tip leaves the chest facing back along fallYaw, so
+	-- once steering the pose is turned round to face the way it's moving. The
+	-- AlignOrientation smooths the turn.
+	
 	-- Negative about the facing's right axis tips the head forward into a dive.
-	align.CFrame = fallYaw * CFrame.Angles(-math.pi * eased + wobble, 0, 0)
+	align.CFrame = fallYaw * CFrame.Angles( (-math.pi + math.pi /4) * eased + wobble, 0, 0)
 end
 
 -- Looks ahead along this step's fall; if the ground is within reach, stands
@@ -548,9 +555,23 @@ local function Step(dt: number)
 		end
 		lastPosition = root.Position
 
+		-- PlatformStand turns off the Humanoid's air control, so steer here.
+		-- MoveDirection still follows the input (camera-relative, world space).
+		-- Until the player first steers, the drift the fall started with is
+		-- kept (clamped below); after that, no input means no sideways speed.
 		local velocity = root.AssemblyLinearVelocity
+		local move = Vector3.new(hum.MoveDirection.X, 0, hum.MoveDirection.Z)
+		if move.Magnitude > 1e-3 then
+			steered = true
+			fallYaw = CFrame.lookAt(Vector3.zero, move.Unit)
+			root.AssemblyLinearVelocity = move.Unit * FallConfig.MOVE_SPEED + Vector3.new(0, velocity.Y, 0)
+		elseif steered then
+			root.AssemblyLinearVelocity = Vector3.new(0, velocity.Y, 0)
+		end
+
+		velocity = root.AssemblyLinearVelocity
 		local horizontal = Vector3.new(velocity.X, 0, velocity.Z)
-		if horizontal.Magnitude > FallConfig.MAX_HORIZONTAL_SPEED then
+		if not steered and horizontal.Magnitude > FallConfig.MAX_HORIZONTAL_SPEED then
 			root.AssemblyLinearVelocity = horizontal.Unit * FallConfig.MAX_HORIZONTAL_SPEED
 				+ Vector3.new(0, velocity.Y, 0)
 		end

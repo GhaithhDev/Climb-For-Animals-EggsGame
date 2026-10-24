@@ -46,9 +46,9 @@
 	they came from (CarryEggsService.ForceDropEggs), briefly stuns/knocks them
 	back, and puts them on this guard's CATCH_COOLDOWN so they aren't
 	re-acquired the frame they hit the ground. The chase ends when the target
-	leaves the territory or stops carrying - a carrier who makes it to the
-	Bases border (where ZoneTrackerService banks the egg) left the floor
-	several studs earlier anyway. Any egg (voluntarily dropped or
+	leaves the territory or stops carrying - a carrier who makes it down to
+	the ground (where ZoneTrackerService banks the egg) left the floor
+	well before that anyway. Any egg (voluntarily dropped or
 	force-dropped by a catch) that lands back inside the guard's own
 	territory gets picked up on a later think() and carried home - restocked
 	into the exact nest slot it originally came from via a "NestSlotIndex"

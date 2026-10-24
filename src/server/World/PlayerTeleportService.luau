@@ -8,8 +8,8 @@
 	what PlotBaseSpawner pivots the base model to.
 
 	Server-side rather than a client PivotTo (the way the tutorial does it)
-	for two reasons: every destination is in the Bases zone, and
-	ZoneTrackerService claims a carried egg on any Animals -> Bases crossing,
+	for two reasons: every destination is on the ground, and
+	ZoneTrackerService claims a carried egg the moment its carrier lands there,
 	so the "no teleporting while carrying an egg" rule has to live where the
 	client can't skip it. The cost of moving from here is that other things are
 	already driving the character - a treadmill lock re-pins it every Heartbeat,

@@ -7,15 +7,17 @@
 	stand on the ground off the ladder. At or under TIRED_THRESHOLD of their max
 	they're tired, and ClimbMovement drops them to TIRED_CLIMB_SPEED.
 
-	Because the drain is per vertical stud, the stamina an area needs is just
-	its floor height over STUDS_PER_STAMINA (StaminaAreas.RequiredStamina) -
+	The initial push (ClimbConfig.Boost*) is free, and the drain is per vertical
+	stud, so the stamina an area needs is its floor's height above the push's
+	top over STUDS_PER_STAMINA (StaminaAreas.RequiredForHeight) -
 	which is what the HUD's "Stamina reaches" label and the Stamina Shop's
 	"N upgrades to reach" bar are drawn from.
 
 	MaxStamina is sold +STAMINA_PER_UPGRADE at a time for Cash at the Stamina
 	Shop beside each base (StaminaShopService). The cost formula lives here so
 	the shop's label (StaminaShopController) and the server's charge can't
-	drift apart.
+	drift apart. The Robux Stamina Shop sells ROBUX_PACKS on top (and a straight
+	jump to MAX_STAMINA), both clamped at MAX_STAMINA.
 
 	Every number below is a placeholder to tune against the real map.
 ]]
@@ -29,6 +31,10 @@ StaminaConfig.ATTRIBUTE = "Stamina"
 StaminaConfig.BASE_MAX_STAMINA = 40 -- starting MaxStamina (reaches GreenFields, 60 studs up); must match Data/Template.lua's MaxStamina
 StaminaConfig.MAX_STAMINA = 1000 -- hard cap on MaxStamina
 StaminaConfig.STAMINA_PER_UPGRADE = 4 -- MaxStamina gained per Cash purchase
+
+-- MaxStamina granted by each Robux pack, by card (RobuxStaminaShop.Packs.<i>).
+-- Index matches MonetizationConfig.DevProducts.StaminaPack.
+StaminaConfig.ROBUX_PACKS = { 8, 44, 68 }
 
 -- Studs of upward climbing that cost 1 stamina. Only upward movement drains;
 -- sideways and downward climbing are free.

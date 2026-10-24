@@ -9,7 +9,7 @@
 	- Onboarding: TutorialService logs step 1 on reaching the tutorial, then one
 	  step per TutorialConfig.Sections entry.
 	- EggStolenByArea: ZoneTrackerService logs the area of every egg secured
-	  across the border, one step per EggsConfig.AreaOrder entry.
+	  on landing, one step per EggsConfig.AreaOrder entry.
 ]]
 
 --//Services

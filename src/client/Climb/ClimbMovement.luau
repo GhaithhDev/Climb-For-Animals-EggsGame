@@ -6,6 +6,7 @@ local ClimbConfig = require(ReplicatedStorage.Shared.Configs.ClimbConfig)
 local StaminaConfig = require(ReplicatedStorage.Shared.Configs.StaminaConfig)
 local WorldConfig = require(ReplicatedStorage.Shared.Configs.WorldConfig)
 local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
+local StaminaAreas = require(ReplicatedStorage.Shared.Modules.StaminaAreas)
 local AnimationController = require(script.Parent.Parent.Animation.AnimationController)
 local StaminaController = require(script.Parent.StaminaController)
 
@@ -35,10 +36,18 @@ local targetCFrame: CFrame = CFrame.identity
 local startedClimbAt = 0
 local suppressedUntil = 0
 local climbContainerBottom = nil
+-- Set while the initial push is carrying the climber up: the height it stops at.
+local boostTargetY: number? = nil
+local boostHighlight: Highlight? = nil
+-- os.clock() until which the drift guard still allows for the push's tracking lag.
+local boostGraceUntil = 0
 
 local MAX_FORCE = 1e7
 local RESPONSIVENESS = 20
 local POSITION_RESPONSIVENESS = 200
+local BOOST_END_TOLERANCE = 0.05 -- studs short of its target the push counts as arrived
+local BOOST_DRIFT_GRACE = 0.25 -- seconds after the push the root may still be catching up
+local BOTTOM_TOLERANCE = 0.1 -- studs above the ladder's bottom that already count as there
 
 local DISABLED_STATES = {
 	Enum.HumanoidStateType.Running,
@@ -89,6 +98,36 @@ local function ToggleCharaterCollisions(state)
 	end
 end
 
+-- The initial push (ClimbConfig.Boost*): a climb that starts low enough on the
+-- ladder auto-climbs to BoostDistanceFraction of the first area's height.
+local function StartBoost()
+	local targetY = StaminaAreas.BoostTopY()
+	if not (targetY and rootPart and character) then
+		return
+	end
+	if rootPart.Position.Y >= targetY then
+		return
+	end
+	boostTargetY = targetY
+
+	local highlight = Instance.new("Highlight")
+	highlight.Name = "ClimbBoostHighlight"
+	highlight.FillColor = Color3.new(1, 1, 1)
+	highlight.OutlineColor = Color3.new(1, 1, 1)
+	highlight.FillTransparency = ClimbConfig.BoostHighlightFillTransparency
+	highlight.OutlineTransparency = ClimbConfig.BoostHighlightOutlineTransparency
+	highlight.Parent = character
+	boostHighlight = highlight
+end
+
+local function EndBoost()
+	boostTargetY = nil
+	if boostHighlight then
+		boostHighlight:Destroy()
+		boostHighlight = nil
+	end
+end
+
 -- Undoes the camera-relative step Humanoid:Move(input, true) applies: rotates
 -- MoveDirection back by the camera's yaw, giving the input in camera space
 -- (X = right, Z = -forward). Reads MoveDirection rather than PlayerModule
@@ -114,13 +153,32 @@ local function ClimbLoop(dt: number)
 		return
 	end
 
+	-- The push stops when it gets there (it's free, so stamina can't cut it short);
+	-- normal input-driven climbing carries on from there. "There" has slack: CFrames
+	-- are float32, so the last clamped step can round to just under the (float64)
+	-- target and a strict >= would never pass.
+	if boostTargetY and targetCFrame.Position.Y >= boostTargetY - BOOST_END_TOLERANCE then
+		EndBoost()
+		boostGraceUntil = os.clock() + BOOST_DRIFT_GRACE
+	end
+	local pushSpeed = humanoid.WalkSpeed * ClimbConfig.ClimbSpeedModifier * ClimbConfig.BoostSpeedMultiplier
+	local boostSpeed = if boostTargetY then pushSpeed else 0
+	-- The root's tracking lag outlives the push by a moment: the target stops dead,
+	-- the root is still up to pushSpeed / POSITION_RESPONSIVENESS behind it.
+	local trailSpeed = if boostTargetY or os.clock() < boostGraceUntil then pushSpeed else 0
+
 	-- Anything outside this module that moves the character (the night pull-back,
 	-- PlayerTeleportService, the tutorial) lands as a jump the constraints know
 	-- nothing about, and AlignPosition would haul it straight back to the ladder.
 	-- A drift this big can't come from our own input, so treat it as "someone else
 	-- moved me" and let go. The ForceStop remote is the primary path and normally
-	-- gets here first; this is the safety net for a slow round trip.
-	if (rootPart.Position - targetCFrame.Position).Magnitude > ClimbConfig.ExternalMoveThreshold then
+	-- gets here first; this is the safety net for a slow round trip. At push speed
+	-- the root trails the target by more than normal climbing ever does: one
+	-- frame's step plus AlignPosition's tracking lag (which lingers just past the push).
+	local externalMoveThreshold = ClimbConfig.ExternalMoveThreshold
+		+ boostSpeed * dt
+		+ trailSpeed / POSITION_RESPONSIVENESS
+	if (rootPart.Position - targetCFrame.Position).Magnitude > externalMoveThreshold then
 		ClimbMovement.ForceStop()
 		return
 	end
@@ -135,12 +193,19 @@ local function ClimbLoop(dt: number)
 	local input = InputFromMoveDirection(humanoid.MoveDirection)
 	local horizontal = -input.X
 	local vertical = -input.Z
+	-- The push ignores input and goes straight up.
+	if boostTargetY then
+		horizontal = 0
+		vertical = 1
+	end
 
 	local moveDirection = wallFrame.RightVector * horizontal + wallFrame.UpVector * vertical
 	-- Out of stamina (StaminaService drains it server-side) drops the climber to a
-	-- flat crawl rather than letting a high Speed stat power through.
-	local climbSpeed = if StaminaController.IsTired()
-		then StaminaConfig.TIRED_CLIMB_SPEED
+	-- flat crawl rather than letting a high Speed stat power through. The push's
+	-- last step is cut short so it lands exactly on its target.
+	local climbSpeed = if boostTargetY
+		then math.min(boostSpeed, (boostTargetY - targetCFrame.Position.Y) / dt)
+		elseif StaminaController.IsTired() then StaminaConfig.TIRED_CLIMB_SPEED
 		else humanoid.WalkSpeed * ClimbConfig.ClimbSpeedModifier
 	-- Sideways is its own, slower speed with a hard cap, so a high Speed stat
 	-- can't fling the climber off the edge of the ladder with a tap.
@@ -149,6 +214,15 @@ local function ClimbLoop(dt: number)
 		ClimbConfig.MaxSidewaysSpeed
 	)
 	local delta = (wallFrame.RightVector * horizontal * sidewaysSpeed + wallFrame.UpVector * vertical * climbSpeed) * dt
+	-- Never aim below the ladder's bottom: collisions are off while climbing, and at
+	-- top speed one frame's step (~10 studs, more on a slow frame) is deeper than the
+	-- ground is thick. The lowest target is where the character's bottom sits on
+	-- climbContainerBottom, measured off this frame's root-to-bottom offset.
+	local bottomY = ModelUtils.GetModelBottom(character)
+	local minTargetY = climbContainerBottom + (rootPart.Position.Y - bottomY)
+	if delta.Y < 0 and targetCFrame.Position.Y + delta.Y < minTargetY then
+		delta = Vector3.new(delta.X, math.min(minTargetY - targetCFrame.Position.Y, 0), delta.Z)
+	end
 	targetCFrame += delta
 	alignPosition.Position = targetCFrame.Position
 
@@ -157,8 +231,11 @@ local function ClimbLoop(dt: number)
 	local isMovingRight
 	local isMovingUp = upAngle > 0.1
 	local isMovingDown = upAngle < -.05
-	if isMovingDown and ModelUtils.GetModelBottom(character) < climbContainerBottom then
+	-- At the bottom: let go. Slack because the clamp above lands exactly on the line,
+	-- and no leftover velocity, so it's a short drop under gravity at any climb speed.
+	if isMovingDown and bottomY <= climbContainerBottom + BOTTOM_TOLERANCE then
 		ClimbMovement.EndClimb(false,true)
+		rootPart.AssemblyLinearVelocity = Vector3.zero
 		return
 	end
 	local leanDegrees
@@ -188,7 +265,8 @@ local function ClimbLoop(dt: number)
 	-- Only animate while actually moving along the wall; hold the pose when idle
 	if climbTrack then
 		local isMoving = horizontal ~= 0 or vertical ~= 0
-		climbTrack:AdjustSpeed(isMoving and ClimbConfig.ClimbAnimationSpeed or 0)
+		local animationSpeed = if boostTargetY then ClimbConfig.BoostAnimationSpeed else ClimbConfig.ClimbAnimationSpeed
+		climbTrack:AdjustSpeed(isMoving and animationSpeed or 0)
 	end
 end
 
@@ -274,6 +352,7 @@ function ClimbMovement.StartClimb(hitbox: BasePart)
 		ClimbConfig.ClimbAnimationSpeed
 	)
 
+	StartBoost()
 	climbConnection = RunService.PreSimulation:Connect(ClimbLoop)
 	StaminaController.SetClimbing(true)
 	climbingChanged:Fire(true)
@@ -287,6 +366,8 @@ function ClimbMovement.EndClimb(pushOff: boolean?, skipJump: boolean?)
 	end
 	print("ending climb")
 	isClimbing = false
+	EndBoost()
+	boostGraceUntil = 0
 	StaminaController.SetClimbing(false)
 	climbingChanged:Fire(false)
 	ToggleCharaterCollisions(true)

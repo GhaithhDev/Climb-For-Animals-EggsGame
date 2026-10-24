@@ -49,7 +49,6 @@ local ObjectiveIndicatorController = require(script.Parent.ObjectiveIndicatorCon
 local PopupController = require(script.Parent.PopupController)
 local SoundController = require(script.Parent.Parent.Sound.SoundController)
 local StaminaShopSpawnController = require(script.Parent.Parent.Plot.StaminaShopSpawnController)
-local TeleportController = require(script.Parent.TeleportController)
 local TreadmillController = require(script.Parent.Parent.Plot.TreadmillController)
 local UIHighlightController = require(script.Parent.UIHighlightController)
 local UIRef = require(script.Parent.UIRef)
@@ -528,11 +527,6 @@ local function OnSectionCompleted()
 		end
 	end
 
-	-- The Pen / Shops buttons stay away for the whole tutorial. Through
-	-- TeleportController rather than the frame's Visible, which it also drives
-	-- (hidden while carrying an egg) - writing it here got undone by the first
-	-- egg placed.
-	TeleportController.SetTutorialHidden(activeTutorial ~= nil)
 	ClearTarget()
 	ClearHighlight()
 

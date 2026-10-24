@@ -30,4 +30,15 @@ ClimbConfig.ExternalMoveThreshold = 12
 -- than at the bottom of whichever segment the climb started on.
 ClimbConfig.LadderBottomAttribute = "LadderBottomY"
 
+-- Initial push: a climb that starts below BoostDistanceFraction of the way from the
+-- ground (WorldConfig.GroundHeight) to the first area's floor auto-climbs straight up
+-- at BoostSpeedMultiplier x the normal climb speed until it gets there, with a white
+-- Highlight on the character. Free: StaminaService doesn't drain below the push's
+-- top, and area stamina requirements are measured from it (StaminaAreas).
+ClimbConfig.BoostSpeedMultiplier = 10
+ClimbConfig.BoostDistanceFraction = 0.8
+ClimbConfig.BoostAnimationSpeed = 3
+ClimbConfig.BoostHighlightFillTransparency = 0.5
+ClimbConfig.BoostHighlightOutlineTransparency = 0
+
 return ClimbConfig

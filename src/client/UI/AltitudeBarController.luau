@@ -2,12 +2,15 @@
 	AltitudeBarController
 
 	HUD.AltitudeBar: a vertical bar on the right showing every player's height
-	against the stacked areas, visible only while the local player climbs.
+	against the stacked areas, visible from the start of a climb until the
+	local player lands back on the ground.
 
 	Showing/hiding: when a climb starts the bar slides in from the right while
 	HUD.X2Speed and everything in HUD.Monetization slide out the same way to
-	make room; when it ends (after AltitudeConfig.HIDE_DELAY, so a quick
-	re-grab doesn't flicker) it all swaps back. The moves go through
+	make room. Letting go of the ladder doesn't swap them back - standing on an
+	area's floor or falling keeps the bar up - only landing on the ground under
+	the areas does (the same moment ZoneTrackerService banks a carried egg).
+	The moves go through
 	HUDSlideController.TweenRestingPosition so they don't fight the HUD sliding
 	away under a popup.
 
@@ -56,7 +59,6 @@ local barRestPosition: UDim2 = UDim2.new()
 local movers: { Mover } = {}
 local markers: { [Player]: Marker } = {}
 local shown = false
-local hideToken = 0
 -- Segment boundaries bottom to top; rebuilt when the area heights change.
 local bounds: { number } = {}
 
@@ -111,18 +113,32 @@ local function SetShown(nextShown: boolean)
 	end
 end
 
+-- Hiding waits for UpdateShown to see the player land.
 local function OnClimbingChanged(climbing: boolean)
-	hideToken += 1
 	if climbing then
 		SetShown(true)
-		return
 	end
-	local token = hideToken
-	task.delay(AltitudeConfig.HIDE_DELAY, function()
-		if token == hideToken and not ClimbMovement.IsClimbing() then
-			SetShown(false)
-		end
-	end)
+end
+
+-- Off the ladder and standing on the ground under the areas - not on one of
+-- their floors, and not mid-fall.
+local function IsLandedOnGround(): boolean
+	if ClimbMovement.IsClimbing() then
+		return false
+	end
+	local character = LocalPlayer.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local rootPart = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not (humanoid and rootPart) or humanoid.FloorMaterial == Enum.Material.Air then
+		return false
+	end
+	return StaminaAreas.AreaAtHeight(rootPart.Position.Y) == nil
+end
+
+local function UpdateShown()
+	if shown and IsLandedOnGround() then
+		SetShown(false)
+	end
 end
 
 ------------------------------------------------------------------------
@@ -249,7 +265,10 @@ function AltitudeBarController.Start()
 	task.spawn(StaminaAreas.OnChanged, RebuildBounds)
 	ClimbMovement.ClimbingChanged:Connect(OnClimbingChanged)
 	Players.PlayerRemoving:Connect(RemoveMarker)
-	RunService.RenderStepped:Connect(UpdateMarkers)
+	RunService.RenderStepped:Connect(function(dt)
+		UpdateShown()
+		UpdateMarkers(dt)
+	end)
 end
 
 return AltitudeBarController
