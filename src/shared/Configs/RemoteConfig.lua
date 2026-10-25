@@ -3,6 +3,7 @@ return {
 		Notify = { Name = "Notify", Type = "Event" },
 		Confetti = { Name = "Conffeti", Type = "Event"},
 		SecretEggSpawned = { Name = "SecretEggSpawned", Type = "Event" }, -- Server to all clients (eggName, areaName) - Secret or Eternal egg
+		ClaimShowcase = { Name = "ClaimShowcase", Type = "Event" }, -- Server to client (kind: ClaimShowcaseConfig.Kinds, value: amount or egg/animal name)
 	},
 
 	Monetization = {
@@ -47,8 +48,8 @@ return {
 		RequestRobuxPurchase = { Name = "RequestRobuxPurchase", Type = "Event" },
 		EquipItem = { Name = "EquipItem", Type = "Function" },
 
-		SellHoldingTool = { Name = "SellHoldingTool", Type = "Event"  },
-		SellAll = {Name = "SellAll", Type = "Event"}
+		-- A Function so the panel only plays the sell sound for a sale that went through.
+		SellSelected = { Name = "SellSelected", Type = "Function" }, -- (itemIds: {string}) -> boolean
 	},
 
 	Eggs = {

@@ -35,6 +35,7 @@ local CurrencyConfig = require(ReplicatedStorage.Shared.Configs.CurrencyConfig)
 
 --//Modules
 local BigNumber = require(ReplicatedStorage.Shared.Modules.BigNumber)
+local ClaimShowcase = require(ReplicatedStorage.Shared.Modules.ClaimShowcase)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 
 --//Services
@@ -89,12 +90,15 @@ function CurrencyService.TrySpend(player: Player, cost: BigNumber.BigNumber): bo
 end
 
 -- Grant-side counterpart to TrySpend - the reusable primitive any service
--- should call to add Cash instead of hand-rolling Get/Add/Set/Sync.
+-- should call to add Cash instead of hand-rolling Get/Add/Set/Sync. Every
+-- call is a one-off payout, so it's shown in the claim showcase; passive
+-- income goes through Tick instead and isn't.
 function CurrencyService.Add(player: Player, amount: number)
 	local currentCash = BigNumber.FromAny(DataManager.Get(player, "Cash"))
 	local newCash = BigNumber.Add(currentCash, BigNumber.New(amount))
 	DataManager.Set(player, "Cash", newCash)
 	SyncCash(player, newCash)
+	ClaimShowcase.Cash(player, amount)
 end
 
 -- Overwrites the balance outright. The third of the three primitives (with

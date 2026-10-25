@@ -2,6 +2,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
 local ClimbConfig = require(ReplicatedStorage.Shared.Configs.ClimbConfig)
 local StaminaConfig = require(ReplicatedStorage.Shared.Configs.StaminaConfig)
 local WalkSpeedConfig = require(ReplicatedStorage.Shared.Configs.WalkSpeedConfig)
@@ -10,6 +11,7 @@ local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
 local StaminaAreas = require(ReplicatedStorage.Shared.Modules.StaminaAreas)
 local AnimationController = require(script.Parent.Parent.Animation.AnimationController)
 local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
+local SoundController = require(script.Parent.Parent.Sound.SoundController)
 local StaminaController = require(script.Parent.StaminaController)
 
 local ClimbMovement = {}
@@ -138,6 +140,8 @@ local function StartBoost()
 	highlight.OutlineTransparency = ClimbConfig.BoostHighlightOutlineTransparency
 	highlight.Parent = character
 	boostHighlight = highlight
+
+	SoundController.PlayLocalSound(SoundService.SFX:FindFirstChild(ClimbConfig.BoostSound) :: Sound?)
 end
 
 local function EndBoost()

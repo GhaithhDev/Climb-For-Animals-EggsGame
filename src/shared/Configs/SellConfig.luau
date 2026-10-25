@@ -11,4 +11,8 @@ SellConfig.EGG_FRACTION_OF_PET = 0.5
 -- open range - it exists to reject a remote fired from across the map.
 SellConfig.MAX_SELL_DISTANCE = 30
 
+-- Upper bound on the ids one SellSelected call may carry, so a client can't
+-- hand the server an arbitrarily large table to walk.
+SellConfig.MAX_ITEMS_PER_SELL = 1000
+
 return SellConfig

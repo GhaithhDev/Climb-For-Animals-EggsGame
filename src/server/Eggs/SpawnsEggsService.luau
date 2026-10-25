@@ -213,6 +213,7 @@ function SpawnsEggsService.CreateEggTool(eggName: string, eggScale: number, eggI
     local weight = SpawnsEggsService.GetEggWeight(eggName, eggScale)
     if weight then
         tool.Name = `{eggName} ({NumberFormat.Format(weight)} Kg)`
+        tool:SetAttribute("WeightKg", weight)
     end
     
     --Tool settings

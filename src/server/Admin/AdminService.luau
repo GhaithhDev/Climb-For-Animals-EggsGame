@@ -49,6 +49,7 @@ local TreadmillConfig = require(ReplicatedStorage.Shared.Configs.TreadmillConfig
 
 --//Modules
 local BigNumber = require(ReplicatedStorage.Shared.Modules.BigNumber)
+local ClaimShowcase = require(ReplicatedStorage.Shared.Modules.ClaimShowcase)
 local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 
 --//Packages
@@ -158,6 +159,7 @@ PLAYER_COMMANDS.AddSpeed = {
 	Apply = function(player, data)
 		DataManager.Add(player, "Speed", data.Amount)
 		TreadmillService.ApplySpeed(player)
+		ClaimShowcase.Speed(player, data.Amount)
 		return `Gave {NumberFormat.Format(data.Amount)} Speed`
 	end,
 }

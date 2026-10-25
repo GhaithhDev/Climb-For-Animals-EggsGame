@@ -4,8 +4,8 @@
 	Client-side "the guard noticed something" cue on egg guards: a red Highlight
 	over the whole rig plus the Shared/Assets/BillBoards/NoticeGui "!"
 	billboard floating above its head. Both are shown while the guard's
-	replicated Mode attribute (set by EggGuardsService.setMode) is WakingUp or
-	Chasing and hidden in every other mode.
+	replicated Mode attribute (set by EggGuardsService.setMode) is Chasing and
+	hidden in every other mode.
 
 	The billboard is sized per species from the animal's bounding box - see
 	the ALERT_NOTICE_* block in EggGuardsConfig for the numbers. Two facts
@@ -30,9 +30,9 @@
 	sideways.
 
 	Both measurements come from the species template in Shared/Assets/Animals,
-	not the live rig: the live rig is in its Sleep pose when first seen, and a
-	lying-down pose reads shorter than the standing/running one - measured
-	live, the mark would sink into the head the moment the guard stands up.
+	not the live rig: the live rig can be mid-animation when first seen, and
+	an animated pose reads a different height than the rest pose - measured
+	live, the mark could sink into the head once the pose changes.
 	The live rig is only the fallback for a guard with no template.
 
 	Streaming: the guard Model persists on the client but its parts come and
@@ -77,7 +77,7 @@ local function AnimalTemplates(): Instance
 	return animalTemplates :: Instance
 end
 
-local ALERT_MODES = { WakingUp = true, Chasing = true }
+local ALERT_MODES = { Chasing = true }
 
 local GuardAlertController = {}
 

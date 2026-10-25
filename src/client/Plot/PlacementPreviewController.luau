@@ -8,6 +8,13 @@
 	click itself still goes through PlaceEggController/PlaceAnimalController,
 	and the server re-checks everything.
 
+	An egg's ghost is the baby size it actually appears at, and sits on a flat
+	disc (Assets.PlacementFootprint) as wide as the egg will be full-grown.
+	Every egg already growing in the base gets the same disc while the ghost is
+	up. The too-close-to-another-egg check is against those full-grown sizes,
+	and each disc is drawn half of MIN_EGG_GAP wider, so a spot is too close
+	exactly when the ghost's disc overlaps another; the ones in the way go red.
+
 	The checks below mirror GrowingEggsService.ValidatePlaceEgg and
 	AnimalsService.ValidatePlaceAnimal by hand - those helpers live in
 	server-only services, so there's nothing shared to require. Change one side,
@@ -27,6 +34,7 @@ local Workspace = game:GetService("Workspace")
 
 --//Configs
 local BaseUpgradesConfig = require(ReplicatedStorage.Shared.Configs.BaseUpgradesConfig)
+local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 local GrowingEggsConfig = require(ReplicatedStorage.Shared.Configs.GrowingEggsConfig)
 local PlacementPreviewConfig = require(ReplicatedStorage.Shared.Configs.PlacementPreviewConfig)
 local PlotConfig = require(ReplicatedStorage.Shared.Configs.PlotConfig)
@@ -47,14 +55,27 @@ type Preview = {
 	-- Each part's own template Color, so the tint can be re-blended from it
 	-- whenever validity flips instead of compounding onto the last tint.
 	baseColors: { [BasePart]: Color3 },
+	-- An egg ghost's full-grown footprint disc, inside `model` so it moves
+	-- with it; flat-tinted rather than blended, so it's not in baseColors.
+	footprint: BasePart?,
+	-- Egg ghosts only: the growing eggs' discs, in a folder shown and hidden
+	-- along with the ghost, keyed by the egg model they sit under.
+	neighborFolder: Folder?,
+	neighborDiscs: { [Instance]: BasePart },
 	canPlace: boolean?,
 	-- Pivot relative to the model's bounding-box bottom-centre, so placing it
 	-- each frame is one PivotTo instead of re-measuring the bounding box
 	-- (ModelUtils.AlignModelBottom's result, precomputed).
 	pivotFromBottom: CFrame,
 	-- Ground-snaps the hovered point and decides validity, mirroring the
-	-- matching server validator. nil position = nowhere to stand it.
-	resolve: (hit: Vector3, plotFolder: Instance, base: Model, character: Model) -> (Vector3?, boolean),
+	-- matching server validator. nil position = nowhere to stand it. Eggs
+	-- also return the growing eggs too close to that point.
+	resolve: (
+		hit: Vector3,
+		plotFolder: Instance,
+		base: Model,
+		character: Model
+	) -> (Vector3?, boolean, { [Instance]: boolean }?),
 }
 
 local PlacementPreviewController = {}
@@ -121,11 +142,14 @@ local function GetEggFootprintRadius(eggName: string, eggScale: number): number?
 end
 
 -- GrowingEggsService.IsFreeInBase, read off the replicated egg models'
--- EggName/EggScale/RestPosition attributes.
-local function IsFreeOfEggs(plotFolder: Instance, position: Vector3, radius: number): boolean
+-- EggName/EggScale/RestPosition attributes - but returning every egg that's
+-- too close rather than stopping at the first, so each one's disc can go red.
+-- Empty = free.
+local function FindBlockingEggs(plotFolder: Instance, position: Vector3, radius: number): { [Instance]: boolean }
+	local blocking = {}
 	local growingEggsFolder = plotFolder:FindFirstChild("GrowingEggs")
 	if not growingEggsFolder then
-		return true
+		return blocking
 	end
 
 	for _, eggModel in growingEggsFolder:GetChildren() do
@@ -144,10 +168,31 @@ local function IsFreeOfEggs(plotFolder: Instance, position: Vector3, radius: num
 		local minDistance = radius + otherRadius + GrowingEggsConfig.MIN_EGG_GAP
 		local distance = (Vector2.new(position.X, position.Z) - Vector2.new(otherPosition.X, otherPosition.Z)).Magnitude
 		if distance < minDistance then
-			return false
+			blocking[eggModel] = true
 		end
 	end
-	return true
+	return blocking
+end
+
+-- Assets.PlacementFootprint for an egg whose full-grown footprint is `radius`,
+-- lying on the ground at `groundPosition`. Drawn MIN_EGG_GAP / 2 wider than
+-- the egg, so two eggs are too close exactly when their discs overlap. The
+-- template is a cylinder, whose axis is X: X stays its thickness and Y/Z
+-- become the diameter, turned so the axis points up. nil without the
+-- template - the ghost still works, just without discs.
+local function BuildFootprintDisc(radius: number, groundPosition: Vector3): BasePart?
+	local template = ReplicatedStorage.Shared.Assets:FindFirstChild("PlacementFootprint")
+	if not (template and template:IsA("BasePart")) then
+		return nil
+	end
+
+	local disc = template:Clone()
+	local thickness = disc.Size.X
+	local diameter = (radius + GrowingEggsConfig.MIN_EGG_GAP / 2) * 2
+	disc.Size = Vector3.new(thickness, diameter, diameter)
+	disc.CFrame = CFrame.new(groundPosition + Vector3.new(0, thickness / 2 + PlacementPreviewConfig.FOOTPRINT_LIFT, 0))
+		* CFrame.Angles(0, 0, math.pi / 2)
+	return disc
 end
 
 -- AnimalsService's capacity check, against the server's own count of
@@ -178,14 +223,16 @@ local function SnapAnimalToGround(position: Vector3, character: Model): Vector3?
 end
 
 local function ResolveEgg(eggName: string, eggScale: number)
-	return function(hit: Vector3, plotFolder: Instance, base: Model): (Vector3?, boolean)
+	return function(hit: Vector3, plotFolder: Instance, base: Model): (Vector3?, boolean, { [Instance]: boolean }?)
 		-- GrowingEggsService.SnapToGround
 		local position = Vector3.new(hit.X, WorldConfig.GroundHeight, hit.Z)
 		local radius = GetEggFootprintRadius(eggName, eggScale)
-		local canPlace = radius ~= nil
-			and IsWithinBase(base, position, GrowingEggsConfig.EDGE_PADDING)
-			and IsFreeOfEggs(plotFolder, position, radius)
-		return position, canPlace
+		if not radius then
+			return position, false, nil
+		end
+		local blocking = FindBlockingEggs(plotFolder, position, radius)
+		local canPlace = IsWithinBase(base, position, GrowingEggsConfig.EDGE_PADDING) and next(blocking) == nil
+		return position, canPlace, blocking
 	end
 end
 
@@ -242,15 +289,17 @@ end
 
 local function BuildPreview(tool: Tool): Preview?
 	local template: Instance?, scale: number?, resolve
+	local footprintRadius: number? = nil
 	local eggName = tool:GetAttribute("EggName")
 	local animalName = tool:GetAttribute("AnimalName")
 	if tool:GetAttribute("EggId") and eggName then
-		-- Full-grown size, not the baby size it first appears at: the
-		-- too-close-to-another-egg check is against the full-grown footprint,
-		-- so this is the size that makes a red ghost read as "overlapping".
-		scale = tool:GetAttribute("EggScale")
+		-- The baby size the egg actually appears at (GrowingEggsService spawns
+		-- it at step 0); its full-grown size is shown by the footprint disc.
+		local eggScale = tool:GetAttribute("EggScale")
+		scale = eggScale and eggScale * EggsConfig.BABY_SCALE_FRACTION
 		template = EggModels:FindFirstChild(eggName)
-		resolve = scale and ResolveEgg(eggName, scale)
+		resolve = eggScale and ResolveEgg(eggName, eggScale)
+		footprintRadius = eggScale and GetEggFootprintRadius(eggName, eggScale)
 	elseif tool:GetAttribute("AnimalId") and animalName then
 		scale = tool:GetAttribute("Scale")
 		template = AnimalModels:FindFirstChild(animalName)
@@ -273,10 +322,26 @@ local function BuildPreview(tool: Tool): Preview?
 	local boundingCFrame, size = model:GetBoundingBox()
 	local bottomCenter = boundingCFrame.Position - Vector3.new(0, size.Y / 2, 0)
 
+	-- Added after measuring, so it doesn't stretch the bounding box the ghost
+	-- is stood up by.
+	local footprint = footprintRadius and BuildFootprintDisc(footprintRadius, bottomCenter)
+	if footprint then
+		footprint.Parent = model
+	end
+
+	local neighborFolder: Folder? = nil
+	if footprintRadius then
+		neighborFolder = Instance.new("Folder")
+		neighborFolder.Name = "PlacementFootprints"
+	end
+
 	return {
 		tool = tool,
 		model = model,
 		baseColors = baseColors,
+		footprint = footprint,
+		neighborFolder = neighborFolder,
+		neighborDiscs = {},
 		canPlace = nil,
 		pivotFromBottom = model:GetPivot() - bottomCenter,
 		resolve = resolve,
@@ -286,6 +351,53 @@ end
 local function Hide()
 	if preview and preview.model.Parent then
 		preview.model.Parent = nil
+	end
+	if preview and preview.neighborFolder then
+		preview.neighborFolder.Parent = nil
+	end
+end
+
+-- One disc under each egg growing in the base, kept in step every frame:
+-- eggs hatch, and their attributes can replicate after the model itself.
+-- Red for the eggs `blocking` the hovered spot, neutral for the rest.
+local function SyncNeighborDiscs(current: Preview, plotFolder: Instance, blocking: { [Instance]: boolean })
+	local folder = current.neighborFolder
+	if not folder then
+		return
+	end
+
+	local present: { [Instance]: boolean } = {}
+	local growingEggsFolder = plotFolder:FindFirstChild("GrowingEggs")
+	for _, eggModel in growingEggsFolder and growingEggsFolder:GetChildren() or {} do
+		local disc = current.neighborDiscs[eggModel]
+		if not disc then
+			local eggName = eggModel:GetAttribute("EggName")
+			local eggScale = eggModel:GetAttribute("EggScale")
+			local restPosition = eggModel:GetAttribute("RestPosition")
+			local radius = eggName and eggScale and GetEggFootprintRadius(eggName, eggScale)
+			disc = radius and typeof(restPosition) == "Vector3" and BuildFootprintDisc(radius, restPosition) or nil
+			if not disc then
+				continue
+			end
+			disc.Parent = folder
+			current.neighborDiscs[eggModel] = disc
+		end
+
+		present[eggModel] = true
+		disc.Color = if blocking[eggModel]
+			then PlacementPreviewConfig.INVALID_COLOR
+			else PlacementPreviewConfig.NEIGHBOR_FOOTPRINT_COLOR
+	end
+
+	for eggModel, disc in current.neighborDiscs do
+		if not present[eggModel] then
+			disc:Destroy()
+			current.neighborDiscs[eggModel] = nil
+		end
+	end
+
+	if not folder.Parent then
+		folder.Parent = Workspace
 	end
 end
 
@@ -317,7 +429,7 @@ local function Update()
 		return
 	end
 
-	local position, canPlace = current.resolve(result.Position, plotFolder, base, character)
+	local position, canPlace, blocking = current.resolve(result.Position, plotFolder, base, character)
 	if not position then
 		Hide()
 		return
@@ -329,11 +441,15 @@ local function Update()
 		for part, baseColor in current.baseColors do
 			part.Color = baseColor:Lerp(tint, PlacementPreviewConfig.TINT_AMOUNT)
 		end
+		if current.footprint then
+			current.footprint.Color = tint
+		end
 	end
 	current.model:PivotTo(current.pivotFromBottom + position)
 	if not current.model.Parent then
 		current.model.Parent = Workspace
 	end
+	SyncNeighborDiscs(current, plotFolder, blocking or {})
 end
 
 local function StopPreview()
@@ -351,6 +467,9 @@ local function StartPreview(tool: Tool)
 
 	preview = newPreview
 	previewTrove:Add(newPreview.model)
+	if newPreview.neighborFolder then
+		previewTrove:Add(newPreview.neighborFolder)
+	end
 	previewTrove:Connect(RunService.RenderStepped, Update)
 end
 

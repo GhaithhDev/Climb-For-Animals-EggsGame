@@ -8,7 +8,7 @@ EggGuardsConfig.LOCOMOTION_STEP = 0.1 -- steer / repath-staleness check
 
 -- Movement
 EggGuardsConfig.REPATH_DISTANCE = 6 -- only recompute a path once the target has drifted this far (studs)
-EggGuardsConfig.ARRIVE_EPSILON = 3 -- treated as "arrived back at spawn"
+EggGuardsConfig.ARRIVE_EPSILON = 3 -- treated as "reached the wander point"
 EggGuardsConfig.RECORD_Y_AFTER = 5 -- record the y position of the guard after 5 seconds of it's spawn
 -- Chase movement: a Chasing guard is driven directly by CFrame every Heartbeat
 -- (EggGuardsService.stepChase), not by the Humanoid or pathfinding.
@@ -28,22 +28,23 @@ EggGuardsConfig.CHASE_MAX_PREDICTION = 12 -- studs; clamp so a sharp turn can't 
 EggGuardsConfig.CHASE_MAX_SAMPLE_GAP = 0.5 -- a longer gap between samples means a stall - reset the history
 EggGuardsConfig.CHASE_TELEPORT_DISTANCE = 30 -- a single-frame jump this big is a teleport, not running - reset
 
--- Hysteresis: once Idle, a guard only leaves again after drifting past THIS
--- (wider) distance - not ARRIVE_EPSILON again. Without a gap between the two
--- thresholds, a guard that settles right at the edge of ARRIVE_EPSILON (e.g.
--- a fast one like the Goose, whose momentum carries it slightly past on
--- approach) flips Idle -> ReturningToSpawn -> Idle every think tick forever
--- instead of ever actually settling.
-EggGuardsConfig.LEAVE_SPAWN_DISTANCE = 3
+-- Wander: with nothing to chase or retrieve, a guard walks to a random point
+-- on its area's floor, stands for a random pause, then picks the next one.
+EggGuardsConfig.WANDER_EDGE_MARGIN = 6 -- studs; wander points stay this far in from the floor's edges
+EggGuardsConfig.WANDER_MIN_DISTANCE = 15 -- studs; prefer points at least this far from where the guard stands
+EggGuardsConfig.WANDER_PAUSE_MIN = .5 -- seconds stood at each point (random between MIN and MAX)
+EggGuardsConfig.WANDER_PAUSE_MAX = 1
+-- Seconds a guard keeps walking toward one wander point before giving up on it
+-- and pausing anyway - a prop in the way would otherwise pin it there forever.
+EggGuardsConfig.WANDER_MAX_WALK_TIME = 8
 
 -- Territory: a guard only ever chases someone standing on its own area's floor
 -- (workspace.Functional.SpawnEggFloors.<Area>) - step off it and the chase
--- ends. Same hysteresis idea as LEAVE_SPAWN_DISTANCE above: stepping onto the
--- floor is judged against its exact edge, but a target already being chased
+-- ends. Hysteresis: stepping onto the floor is judged against its exact edge, but a target already being chased
 -- has to get this many studs clear of that edge before the guard gives up.
 -- Without the gap, someone jogging along the border would start and stop a
 -- chase every think tick.
-EggGuardsConfig.AREA_EXIT_PADDING = 6
+EggGuardsConfig.AREA_EXIT_PADDING = 1
 
 -- How far (studs) above the floor's top surface a player still counts as
 -- standing on it. Comfortably clears a jump (~7) and standing on a nest (~3),
@@ -52,23 +53,16 @@ EggGuardsConfig.AREA_EXIT_PADDING = 6
 -- would stand under the wall and knock climbers off it from below.
 EggGuardsConfig.AREA_MAX_HEIGHT = 15
 
--- How long (seconds) an Idle guard takes to tween back to its spawn point's
--- original facing.
-EggGuardsConfig.RETURN_FACING_TWEEN_TIME = 0.6
-
--- How long (seconds) a guard holds still playing its one-shot Wakeup
--- animation, from Idle, before it actually starts chasing. Matches the real
--- ChickenWakeup clip length (0.5s) - retune if other guard species' wake-up
--- clips run a different length.
-EggGuardsConfig.WAKEUP_DURATION = 0.5
-
--- Seconds after a guard wakes up on a carrier before that player hears the
+-- Seconds after a guard locks onto a carrier before that player hears the
 -- ChaseStart cue - skipped if the guard isn't still chasing them by then.
 EggGuardsConfig.CHASE_START_SOUND_DELAY = .01
 
 -- Retrieve: while RetrievingEgg, a guard within this distance (studs) of a
--- dropped egg in its own area picks it up and carries it home.
+-- dropped egg in its own area picks it up and carries it back to its nest.
 EggGuardsConfig.RETRIEVE_DISTANCE = 3
+-- While ReturningEgg, a guard within this distance (studs) of the nest's edge
+-- (on top of the nest's own radius) puts the egg back in it.
+EggGuardsConfig.DELIVER_DISTANCE = 3
 
 -- Catch: while Chasing, a guard within this distance (studs) of its target
 -- ragdolls/knocks the player back and force-drops whatever egg they're
@@ -96,7 +90,7 @@ EggGuardsConfig.CATCH_COOLDOWN = 4
 
 -- Alert cue (client, GuardAlertController): a red Highlight over the rig plus
 -- the Shared/Assets/BillBoards/NoticeGui "!" billboard above its head,
--- shown while the guard's replicated Mode is WakingUp or Chasing.
+-- shown while the guard's replicated Mode is Chasing.
 EggGuardsConfig.ALERT_HIGHLIGHT_COLOR = Color3.fromRGB(255, 45, 45)
 EggGuardsConfig.ALERT_HIGHLIGHT_FILL_TRANSPARENCY = 0.6
 EggGuardsConfig.ALERT_HIGHLIGHT_OUTLINE_TRANSPARENCY = 0

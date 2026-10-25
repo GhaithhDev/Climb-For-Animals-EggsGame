@@ -42,5 +42,7 @@ ClimbConfig.BoostDistanceFraction = 0.8
 ClimbConfig.BoostAnimationSpeed = 3
 ClimbConfig.BoostHighlightFillTransparency = 0.5
 ClimbConfig.BoostHighlightOutlineTransparency = 0
+-- SoundService.SFX child played as the push kicks off.
+ClimbConfig.BoostSound = "SpeedBoost"
 
 return ClimbConfig

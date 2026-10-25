@@ -13,6 +13,14 @@ PlacementPreviewConfig.VALID_COLOR = Color3.fromRGB(80, 255, 110)
 PlacementPreviewConfig.INVALID_COLOR = Color3.fromRGB(255, 70, 70)
 PlacementPreviewConfig.TINT_AMOUNT = 0.55
 
+-- How far the egg ghost's footprint disc (Assets.PlacementFootprint) floats
+-- above the ground, so it doesn't z-fight with the base floor.
+PlacementPreviewConfig.FOOTPRINT_LIFT = 0.05
+
+-- The discs under eggs already growing in the base that aren't in the way of
+-- the hovered spot (the ones that are use INVALID_COLOR).
+PlacementPreviewConfig.NEIGHBOR_FOOTPRINT_COLOR = Color3.fromRGB(255, 255, 255)
+
 -- Same reach as PlaceEggController/PlaceAnimalController's click raycast, so
 -- the preview never shows somewhere a click couldn't reach.
 PlacementPreviewConfig.RAYCAST_DISTANCE = 500

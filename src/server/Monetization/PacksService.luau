@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
+local ClaimShowcase = require(ReplicatedStorage.Shared.Modules.ClaimShowcase)
 local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Configs.MonetizationConfig)
 local PacksConfig = require(ReplicatedStorage.Shared.Configs.PacksConfig)
@@ -40,6 +41,7 @@ end
 local function grantSpeedPack(player: Player, amount: number)
 	DataManager.Add(player, "Speed", amount)
 	TreadmillService.ApplySpeed(player)
+	ClaimShowcase.Speed(player, amount)
 	Notify.Send(player, "success", `+{NumberFormat.Format(amount)} Speed!`)
 end
 

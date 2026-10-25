@@ -315,14 +315,42 @@ function AreaEggsService.IsPositionInArea(position: Vector3, area: string, paddi
     return true
 end
 
+-- A random point on the top surface of `area`'s floor, at least `edgeMargin`
+-- studs in from every edge (or the centre line, on a floor too narrow for
+-- that). Built on the floor's own axes like SpawnEggsInArea, so a rotated
+-- floor still works. nil for an area with no floor part.
+function AreaEggsService.GetRandomFloorPoint(area: string, edgeMargin: number): Vector3?
+    local floor = AreaEggsService.GetAreaFloor(area)
+    if not floor then
+        return nil
+    end
+
+    local floorSize = floor.Size
+    local halfX = math.max(0, floorSize.X / 2 - edgeMargin)
+    local halfZ = math.max(0, floorSize.Z / 2 - edgeMargin)
+    local localX = (math.random() * 2 - 1) * halfX
+    local localZ = (math.random() * 2 - 1) * halfZ
+    return floor.CFrame:PointToWorldSpace(Vector3.new(localX, floorSize.Y / 2, localZ))
+end
+
+-- The nest slot an egg's NestSlotIndex points at in its origin `area`, or nil
+-- if there's no such slot or its nest has since been destroyed.
+function AreaEggsService.GetNestSlot(area: string, nestSlotIndex: number?): PlacedEgg?
+    local slots = AreaEggsService.EggsInNests[area]
+    local slot = slots and nestSlotIndex and slots[nestSlotIndex]
+    if not (slot and slot.nestModel and slot.nestModel.Parent) then
+        return nil
+    end
+    return slot
+end
+
 -- Places a fresh egg back into the nest slot it originally came from (see
 -- the NestSlotIndex attribute threaded through CarryEggsService's carry/drop
 -- handling). No-ops if the slot can't be found - a rare edge case, not worth
 -- a fallback that could reintroduce a retrieval loop.
 function AreaEggsService.RestockNest(area: string, nestSlotIndex: number?, eggName: string, eggScale: number)
-    local slots = AreaEggsService.EggsInNests[area]
-    local slot = slots and nestSlotIndex and slots[nestSlotIndex]
-    if not (slot and slot.nestModel and slot.nestModel.Parent) then
+    local slot = AreaEggsService.GetNestSlot(area, nestSlotIndex)
+    if not slot then
         return
     end
 

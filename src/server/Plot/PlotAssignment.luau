@@ -97,23 +97,16 @@ local function SetupPlayerSign(base: Model, player: Player)
 	end
 end
 
-local function DestroyPenDoor(base: Model)
-	local penDoor = base:FindFirstChild("PenDoor")
-	if penDoor then
-		penDoor:Destroy()
-	end
-end
-
 local function SpawnPlotNPCs(plotFolder: Instance, player: Player)
 	-- TODO: spawn plot NPCs (out of scope for now)
 end
 
--- Every freshly-cloned base model comes with its own PlayerSign/PenDoor -
--- needed after both a full assignment and a live upgrade's model swap, since
--- either way the old base (and its sign/pen-door) was just destroyed.
+-- Every freshly-cloned base model comes with its own PlayerSign - needed
+-- after both a full assignment and a live upgrade's model swap, since either
+-- way the old base (and its sign) was just destroyed. The PenDoor stays: it's
+-- swung open/shut client-side by PenDoorController.
 local function SetupNewBaseCosmetics(base: Model, player: Player)
 	SetupPlayerSign(base, player)
-	DestroyPenDoor(base)
 end
 
 -- Only used for a fresh assignment (join/rejoin), where the plot folder is
