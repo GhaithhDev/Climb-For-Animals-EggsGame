@@ -191,7 +191,7 @@ end
 
 -- A Hub shop's model (Map.Hub.<shop>.<shop>, the thing AffordNoticeController hangs the
 -- "!" on) to walk to. It streams, so while it is out the walk-up marker part
--- (Functional.OpenFrames.<frame>, an invisible box) stands in - arrow only, no box.
+-- (Functional.OpenFrames.<frame>, an invisible box) stands in, unframed.
 local function ShopTarget(shopName: string, frameName: string): (Instance?, boolean)
 	local map = Workspace:FindFirstChild("Map")
 	local hub = map and map:FindFirstChild("Hub")
@@ -296,7 +296,7 @@ local function ClearHighlight()
 	end
 end
 
-local function SetTarget(target: Instance?, sectionName: string, showBox: boolean)
+local function SetTarget(target: Instance?, sectionName: string, focusBounds: boolean)
 	if target == currentTarget then
 		return
 	end
@@ -307,7 +307,7 @@ local function SetTarget(target: Instance?, sectionName: string, showBox: boolea
 	currentTarget = target
 	ObjectiveIndicatorController.Point(target, {
 		Label = TutorialConfig.IndicatorLabel[sectionName],
-		ShowBox = showBox,
+		FocusBounds = focusBounds,
 		Focus = true,
 	})
 	local part = PartOf(target)
@@ -324,8 +324,8 @@ local function SetHighlight(button: GuiObject?)
 	end
 end
 
--- What each section points at, and whether the indicator should box it (the base is
--- the whole floor, so no box there).
+-- What each section points at, and whether the focus hole should frame it (the base is
+-- the whole floor, so the hole stays on the arrow there).
 local sectionTargets: { [string]: () -> (Instance?, boolean) } = {
 	Steal = function()
 		return NearestEgg(), true
@@ -407,11 +407,11 @@ local function RefreshFlow(sectionName: string, flow: Flow)
 				PopupController.Open(frame)
 			end
 		end
-		local target, showBox = nil, false
+		local target, focusBounds = nil, false
 		if flow.Stand then
-			target, showBox = flow.Stand()
+			target, focusBounds = flow.Stand()
 		end
-		SetTarget(target, sectionName, showBox)
+		SetTarget(target, sectionName, focusBounds)
 		return
 	end
 	ClearTarget()
@@ -432,8 +432,8 @@ local function RefreshTarget()
 		ClearTarget()
 		return
 	end
-	local target, showBox = pick()
-	SetTarget(target, activeTutorial :: string, showBox)
+	local target, focusBounds = pick()
+	SetTarget(target, activeTutorial :: string, focusBounds)
 end
 
 -- Drops the player at Functional.StartTutorialCFrame and turns the camera toward the

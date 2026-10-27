@@ -13,9 +13,8 @@
 	   starting point, not something to re-run casually once designers have styled it.
 
 	See src/client/UI/ObjectiveIndicatorController.luau for the code that reads this tree.
-	It clones Template once per pointed-at target and drives Box / Arrow / Label every frame:
-	  - Box    : screen-space rectangle around the target while it is on screen
-	  - Arrow  : sits above the box pointing down, or pins to the screen edge and rotates
+	It clones Template once per pointed-at target and drives Arrow / Label every frame:
+	  - Arrow  : sits above the target pointing down, or pins to the screen edge and rotates
 	             toward the target when it is off screen. The image MUST point DOWN at
 	             Rotation 0 — the controller's rotation math assumes that.
 	  - Label  : optional text, kept upright next to the arrow
@@ -75,28 +74,6 @@ Template.Position = UDim2.fromScale(0, 0)
 Template.Size = UDim2.fromScale(1, 1)
 Template.ZIndex = 2 -- clones draw above Focus (ZIndex 1)
 Template.Parent = ObjectiveIndicator
-
--- Box: outline around the target while it's on screen
-local Box = Instance.new("Frame")
-Box.Name = "Box"
-Box.AnchorPoint = Vector2.new(0, 0)
-Box.BackgroundTransparency = 1
-Box.BorderSizePixel = 0
-Box.Size = UDim2.fromOffset(60, 60)
-Box.ZIndex = 1
-Box.Parent = Template
-
-local BoxStroke = Instance.new("UIStroke")
-BoxStroke.Name = "UIStroke"
-BoxStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-BoxStroke.Thickness = 3
-BoxStroke.Color = Color3.new(1, 1, 1)
-BoxStroke.Parent = Box
-
-local BoxCorner = Instance.new("UICorner")
-BoxCorner.Name = "UICorner"
-BoxCorner.CornerRadius = UDim.new(0, 8)
-BoxCorner.Parent = Box
 
 -- Arrow: the triangle. Points down at Rotation 0.
 local Arrow = Instance.new("ImageLabel")
