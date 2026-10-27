@@ -319,9 +319,69 @@ EggsConfig.Eggs = {
 		Rarity = "Eternal",
 		GrowTime = 900,
 		Image = "rbxassetid://102108832678600"
+	},
+	--Enchanted Mushroom Forest
+	["Mushroom Snail Egg"] = {
+		Rarity = "Legendary",
+		GrowTime = 600,
+		Image = "rbxassetid://111444981127607"
+	},
+	["GlowCap Frog Egg"] = {
+		Rarity = "Mythic",
+		GrowTime = 650,
+		Image = "rbxassetid://139421355137906"
+	},
+	["Spore Beetle Egg"] = {
+		Rarity = "Mythic",
+		GrowTime = 700,
+		Image = "rbxassetid://77849671133011"
+	},
+	["Bluecap Salamander Egg"] = {
+		Rarity = "Cosmic",
+		GrowTime = 750,
+		Image = "rbxassetid://99158458650456"
+	},
+	["Mushroom Bat Egg"] = {
+		Rarity = "Secret",
+		GrowTime = 800,
+		Image = "rbxassetid://79979132025197"
+	},
+	["Mushroom Golem Egg"] = {
+		Rarity = "Eternal",
+		GrowTime = 900,
+		Image = "rbxassetid://128624495220873"
+	},
+	--Stormpeak Highlands
+	["Storm Eagle Egg"] = {
+		Rarity = "Legendary",
+		GrowTime = 600,
+		Image = "rbxassetid://101862306714923"
+	},
+	["Thunder Deer Egg"] = {
+		Rarity = "Mythic",
+		GrowTime = 650,
+		Image = "rbxassetid://74505398966123"
+	},
+	["Lightining Lizard Egg"] = {
+		Rarity = "Mythic",
+		GrowTime = 700,
+		Image = "rbxassetid://113294739054708"
+	},
+	["Thunder Bear Egg"] = {
+		Rarity = "Cosmic",
+		GrowTime = 750,
+		Image = "rbxassetid://83309038999623"
+	},
+	["Cloud Lynx Egg"] = {
+		Rarity = "Secret",
+		GrowTime = 800,
+		Image = "rbxassetid://82783756339650"
+	},
+	["Storm Griffin Egg"] = {
+		Rarity = "Eternal",
+		GrowTime = 900,
+		Image = "rbxassetid://116979365160433"
 	}
-
-	
 }
 
 -- Spawn weights per area (relative - see GetRandomEgg). Listed common -> rarest;
@@ -418,14 +478,28 @@ EggsConfig.EggsPerArea = {
 		{ Name = "Blossom Deer Egg", Chance = 0.05},
 		{ Name = "Sakura Kitsune Egg", Chance = 0},
 	},
-
-	
+	["Enchanted Mushroom Forest"] = {
+		{ Name = "Mushroom Snail Egg", Chance = 1},
+		{ Name = "GlowCap Frog Egg", Chance = 0.8},
+		{ Name = "Spore Beetle Egg", Chance = 0.6},
+		{ Name = "Bluecap Salamander Egg", Chance = 0.4},
+		{ Name = "Mushroom Bat Egg", Chance = 0.05},
+		{ Name = "Mushroom Golem Egg", Chance = 0},
+	},
+	["Stormpeak Highlands"] = {
+		{ Name = "Storm Eagle Egg", Chance = 1},
+		{ Name = "Thunder Deer Egg", Chance = 0.8},
+		{ Name = "Lightining Lizard Egg", Chance = 0.6},
+		{ Name = "Thunder Bear Egg", Chance = 0.4},
+		{ Name = "Cloud Lynx Egg", Chance = 0.05},
+		{ Name = "Storm Griffin Egg", Chance = 0},
+	},
 }
 
 -- Order matters: lowest area first. The areas are stacked on top of each other
 -- in this order (each floor higher than the last), which StaminaAreas and
 -- AreaEggsService.GetAreaAtPosition rely on.
-EggsConfig.AreaOrder = { "GreenFields", "WetLands", "SandLands", "WildWoods", "FrozenLands", "LavaLands", "OceanDepths", "AncientLands", "CosmicLands", "CherryBlossom" }
+EggsConfig.AreaOrder = { "GreenFields", "WetLands", "SandLands", "WildWoods", "FrozenLands", "LavaLands", "OceanDepths", "AncientLands", "CosmicLands", "CherryBlossom", "Enchanted Mushroom Forest", "Stormpeak Highlands" }
 
 -- Shared global scale-roll curve every egg's scale is rolled directly on - one
 -- difficulty curve and one luck knob for every egg, no per-egg range to tune.

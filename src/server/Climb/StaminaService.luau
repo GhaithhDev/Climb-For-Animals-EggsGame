@@ -185,7 +185,7 @@ local function PublishAreaHeights()
 	local floors = Workspace:WaitForChild("Functional"):WaitForChild("SpawnEggFloors")
 	local function stamp(floor: Instance)
 		if floor:IsA("BasePart") then
-			floors:SetAttribute(StaminaAreas.HEIGHT_ATTRIBUTE_PREFIX .. floor.Name, floor.Position.Y)
+			floors:SetAttribute(StaminaAreas.HeightAttribute(floor.Name), floor.Position.Y)
 			firstFloorY = math.min(firstFloorY, floor.Position.Y)
 			boostTopY = StaminaAreas.BoostTopForFloor(firstFloorY)
 		end

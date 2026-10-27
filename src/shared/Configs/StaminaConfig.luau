@@ -29,7 +29,7 @@ local StaminaConfig = {}
 StaminaConfig.ATTRIBUTE = "Stamina"
 
 StaminaConfig.BASE_MAX_STAMINA = 40 -- starting MaxStamina (reaches GreenFields, 60 studs up); must match Data/Template.lua's MaxStamina
-StaminaConfig.MAX_STAMINA = 1000 -- hard cap on MaxStamina
+StaminaConfig.MAX_STAMINA = 1250 -- hard cap on MaxStamina; Stormpeak Highlands, the top area, needs 1222
 StaminaConfig.STAMINA_PER_UPGRADE = 4 -- MaxStamina gained per Cash purchase
 
 -- MaxStamina granted by each Robux pack, by card (RobuxStaminaShop.Packs.<i>).

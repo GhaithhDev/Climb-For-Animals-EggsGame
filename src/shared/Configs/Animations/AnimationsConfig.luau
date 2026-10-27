@@ -125,6 +125,28 @@ return {
 	["Sakura KitsuneRun"] = "rbxassetid://106312645678566",
 	["Sakura KitsuneSleep"] = "rbxassetid://106283564024998",
 	["Sakura KitsuneWakeup"] = "rbxassetid://87938811306171",
+
+	--Enchanted Mushroom Forest
+	["Mushroom SnailWalk"] = "rbxassetid://135143556697366",
+	["GlowCap FrogWalk"] = "rbxassetid://91873145106226",
+	["Spore BeetleWalk"] = "rbxassetid://86458487356339",
+	["Bluecap SalamanderWalk"] = "rbxassetid://116367416409851",
+	["Mushroom BatWalk"] = "rbxassetid://135779798057066",
+	["Mushroom GolemWalk"] = "rbxassetid://131375944890501",
+	["Mushroom GolemRun"] = "rbxassetid://99708681625004",
+	["Mushroom GolemSleep"] = "rbxassetid://91263396762194",
+	["Mushroom GolemWakeup"] = "rbxassetid://105760955293046",
+
+	--Stormpeak Highlands
+	["Storm EagleWalk"] = "rbxassetid://88311499496956",
+	["Thunder DeerWalk"] = "rbxassetid://83832986806757",
+	["Lightining LizardWalk"] = "rbxassetid://108710425808070",
+	["Thunder BearWalk"] = "rbxassetid://74590337774638",
+	["Cloud LynxWalk"] = "rbxassetid://73056357642567",
+	["Storm GriffinWalk"] = "rbxassetid://117915435210016",
+	["Storm GriffinRun"] = "rbxassetid://72429748509615",
+	["Storm GriffinSleep"] = "rbxassetid://97225805861191",
+	["Storm GriffinWakeup"] = "rbxassetid://81814448936663",
 	
 	--Other animations
 	PlayerTreadmillRun = "rbxassetid://913376220",

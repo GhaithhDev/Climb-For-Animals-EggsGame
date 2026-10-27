@@ -8,7 +8,7 @@
 	STUDS_PER_STAMINA.
 
 	Floor heights come from the Workspace.Functional.SpawnEggFloors.<Area>
-	parts, but read off the folder's AreaHeight_<Area> attributes, which
+	parts, but read off the folder's HeightAttribute(<Area>) attributes, which
 	StaminaService.Start stamps from those parts on the server. With streaming
 	on, the high floors are rarely loaded on a client, while the folder itself
 	(and its attributes) always is. Areas with no height yet are skipped.
@@ -31,6 +31,13 @@ export type Area = { Name: string, Height: number, Required: number }
 local function FloorsFolder(): Instance?
 	local functional = Workspace:FindFirstChild("Functional")
 	return functional and functional:FindFirstChild("SpawnEggFloors")
+end
+
+-- Name of the SpawnEggFloors attribute holding an area's floor height. Attribute
+-- names only take letters, digits and underscores, and some area keys have
+-- spaces ("Stormpeak Highlands"), so everything else is stripped.
+function StaminaAreas.HeightAttribute(area: string): string
+	return StaminaAreas.HEIGHT_ATTRIBUTE_PREFIX .. area:gsub("[^%w_]", "")
 end
 
 -- Display name of an area key: "CherryBlossom" -> "Cherry Blossom".
@@ -59,7 +66,7 @@ function StaminaAreas.GetAreas(): { Area }
 	end
 	local boostTop = nil
 	for _, name in EggsConfig.AreaOrder do
-		local height = folder:GetAttribute(StaminaAreas.HEIGHT_ATTRIBUTE_PREFIX .. name)
+		local height = folder:GetAttribute(StaminaAreas.HeightAttribute(name))
 		if typeof(height) == "number" then
 			boostTop = boostTop or StaminaAreas.BoostTopForFloor(height)
 			table.insert(areas, { Name = name, Height = height, Required = StaminaAreas.RequiredForHeight(height, boostTop) })
