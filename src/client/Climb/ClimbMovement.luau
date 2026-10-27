@@ -51,6 +51,15 @@ local boostTargetY: number? = nil
 local boostHighlight: Highlight? = nil
 -- os.clock() until which the drift guard still allows for the push's tracking lag.
 local boostGraceUntil = 0
+-- The body's box in the wall's frame, around the root (MeasureBody); the climb
+-- sweeps it along each step so solid geometry stops the climber.
+local bodyBoxMin: Vector3? = nil
+local bodyBoxMax: Vector3? = nil
+local bodyBoxSize = Vector3.one
+local bodyBoxOffset = CFrame.identity
+local sweepParams = RaycastParams.new()
+sweepParams.FilterType = Enum.RaycastFilterType.Exclude
+sweepParams.RespectCanCollide = true
 
 local MAX_FORCE = 1e7
 local RESPONSIVENESS = 20
@@ -58,6 +67,11 @@ local POSITION_RESPONSIVENESS = 200
 local BOOST_END_TOLERANCE = 0.05 -- studs short of its target the push counts as arrived
 local BOOST_DRIFT_GRACE = 0.25 -- seconds after the push the root may still be catching up
 local BOTTOM_TOLERANCE = 0.1 -- studs above the ladder's bottom that already count as there
+local SWEEP_SKIN = 0.05 -- studs a blocked step stops short of the surface it hit
+-- Added to the measured body box, half on each side, for limbs that swing a little
+-- further than any frame measured so far. No depth padding: the box would only
+-- reach back into the wall behind the ladder.
+local BODY_BOX_PADDING = Vector3.new(0.4, 0.4, 0)
 
 local DISABLED_STATES = {
 	Enum.HumanoidStateType.Running,
@@ -106,6 +120,69 @@ local function ToggleCharaterCollisions(state)
 		end
 		descendant.CanCollide = state and descendant:GetAttribute("OriginalCollide") or false
 	end
+end
+
+-- The box around the body's own parts (accessories left out - they don't collide
+-- normally either), in the wall's frame centred on the root. Measured every frame
+-- and only ever grown within a climb: the climb animation spreads the arms and the
+-- sideways lean tips the whole body, so the standing pose the climb starts in is
+-- far narrower than the body gets. reset starts a new climb's box.
+local function MeasureBody(reset: boolean)
+	if not (character and rootPart) then
+		return
+	end
+	local frame = CFrame.new(rootPart.Position) * targetCFrame.Rotation
+	local min = Vector3.one * math.huge
+	local max = -Vector3.one * math.huge
+	for _, part in character:GetDescendants() do
+		if not part:IsA("BasePart") or part:FindFirstAncestorWhichIsA("Accessory") then
+			continue
+		end
+		local relative = frame:ToObjectSpace(part.CFrame)
+		local half = part.Size / 2
+		local extents = Vector3.new(
+			math.abs(relative.XVector.X) * half.X + math.abs(relative.YVector.X) * half.Y + math.abs(relative.ZVector.X) * half.Z,
+			math.abs(relative.XVector.Y) * half.X + math.abs(relative.YVector.Y) * half.Y + math.abs(relative.ZVector.Y) * half.Z,
+			math.abs(relative.XVector.Z) * half.X + math.abs(relative.YVector.Z) * half.Y + math.abs(relative.ZVector.Z) * half.Z
+		)
+		min = min:Min(relative.Position - extents)
+		max = max:Max(relative.Position + extents)
+	end
+	if min.X > max.X then
+		return
+	end
+	if not reset and bodyBoxMin and bodyBoxMax then
+		min = min:Min(bodyBoxMin)
+		max = max:Max(bodyBoxMax)
+	end
+	bodyBoxMin, bodyBoxMax = min, max
+	bodyBoxSize = max - min + BODY_BOX_PADDING
+	bodyBoxOffset = CFrame.new((min + max) / 2)
+end
+
+-- Collisions are off while climbing (the character would snag on the ladder), so
+-- solid geometry beside it - the areas' ledges - has to stop the climber by hand:
+-- sweep the body's box from `from` along `step` and cut the step short of the
+-- first thing it hits. Other players are left out so climbers pass each other. A
+-- shape cast ignores parts it starts inside, so a climber already overlapping
+-- something can always move back out of it.
+local function SweepStep(from: CFrame, step: Vector3): Vector3
+	local distance = step.Magnitude
+	if distance < 1e-4 then
+		return step
+	end
+	local ignore = {}
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(ignore, player.Character)
+		end
+	end
+	sweepParams.FilterDescendantsInstances = ignore
+	local result = workspace:Blockcast(from * bodyBoxOffset, bodyBoxSize, step, sweepParams)
+	if not result then
+		return step
+	end
+	return step.Unit * math.max(result.Distance - SWEEP_SKIN, 0)
 end
 
 -- WalkSpeed is the climb speed for as long as a climb lasts; EndClimb puts the
@@ -247,6 +324,18 @@ local function ClimbLoop(dt: number)
 	if delta.Y < 0 and targetCFrame.Position.Y + delta.Y < minTargetY then
 		delta = Vector3.new(delta.X, math.min(minTargetY - targetCFrame.Position.Y, 0), delta.Z)
 	end
+	-- Sideways and vertical are swept separately, so a ledge beside the ladder stops
+	-- one without killing the other and the climber slides along it.
+	MeasureBody(false)
+	local sideways = SweepStep(targetCFrame, wallFrame.RightVector * delta:Dot(wallFrame.RightVector))
+	local verticalStep = wallFrame.UpVector * delta:Dot(wallFrame.UpVector)
+	local vertical = SweepStep(targetCFrame + sideways, verticalStep)
+	-- A push that runs into something would never reach its target; it ends there.
+	if boostTargetY and vertical.Magnitude < verticalStep.Magnitude - 1e-3 then
+		EndBoost()
+		boostGraceUntil = os.clock() + BOOST_DRIFT_GRACE
+	end
+	delta = sideways + vertical
 	targetCFrame += delta
 	alignPosition.Position = targetCFrame.Position
 
@@ -278,6 +367,11 @@ local function ClimbLoop(dt: number)
 	elseif isMovingRight == nil then
 		leanDegrees = 0
 		--print("is moving straight")
+	end
+
+	-- Lean only on a diagonal: straight sideways stays upright.
+	if not (isMovingUp or isMovingDown) then
+		leanDegrees = 0
 	end
 
 	if isMovingUp then
@@ -345,6 +439,7 @@ function ClimbMovement.StartClimb(hitbox: BasePart)
 	rootPart.CFrame = targetCFrame
 	rootPart.AssemblyLinearVelocity = Vector3.zero
 	rootPart.AssemblyAngularVelocity = Vector3.zero
+	MeasureBody(true)
 
 	-- Constraints hold the character in place (cancel gravity) and move it
 	attachment = Instance.new("Attachment")
