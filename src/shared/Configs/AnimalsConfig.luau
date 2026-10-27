@@ -461,9 +461,11 @@ AnimalsConfig.HAPPY_TEXTS = { "Mama!", "Pappa!" }
 AnimalsConfig.HAPPY_BUBBLE_WIDTH_RATIO = 0.65
 AnimalsConfig.HAPPY_BUBBLE_HEIGHT_RATIO = 0.45
 
-AnimalsConfig.SHOWCASE_SPIN_STEPS = 4
+-- The hatched animal spins in place for SPIN_TIME seconds before flying to its
+-- owner. The spin is driven per frame on each client from the server's start
+-- time (HatchShowcaseController), so it can turn any number of times.
 AnimalsConfig.SHOWCASE_SPIN_TIME = 3
-AnimalsConfig.SHOWCASE_SPIN_SPEED = 90
+AnimalsConfig.SHOWCASE_SPIN_SPEED = 360 -- degrees per second
 -- World-space offset applied to the egg's own center (ExplodeEgg's `center`)
 -- to get where the pet actually appears/spins during the showcase - e.g. a
 -- positive Y here lifts it higher above where the egg was.

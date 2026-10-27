@@ -41,7 +41,6 @@ local Net = require(ReplicatedStorage.Shared.Packages.Net)
 
 --//Modules
 local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
-local ReplicatedTween = require(ReplicatedStorage.Shared.Modules.ReplicatedTween)
 
 --//Services
 local AnimationService = require(ServerScriptService.Server.Animation.AnimationService)
@@ -236,25 +235,6 @@ local function AddShowcaseHighlight(model: Model): Highlight
 	highlight.Adornee = model
 	highlight.Parent = model
 	return highlight
-end
-
--- Chains `stepsLeft` partial Y-axis turns via ReplicatedTween (each covering
--- SHOWCASE_SPIN_SPEED * stepTime degrees), calling onDone() once they've all
--- played - see AnimalsConfig.SHOWCASE_SPIN_SPEED for why a single step's
--- rotation has to stay well under 360°. Position-preserving, same
--- "CFrame * CFrame.Angles(...)" trick GrowingEggsService's wiggle animations
--- already use.
-local function SpinInPlace(primaryPart: BasePart, stepsLeft: number, stepTime: number, onDone: () -> ())
-	if stepsLeft <= 0 or not primaryPart.Parent then
-		onDone()
-		return
-	end
-
-	local target = primaryPart.CFrame * CFrame.Angles(0, math.rad(AnimalsConfig.SHOWCASE_SPIN_SPEED * stepTime), 0)
-	ReplicatedTween.Tween(primaryPart, TweenInfo.new(stepTime, Enum.EasingStyle.Linear), { CFrame = target })
-	task.delay(stepTime, function()
-		SpinInPlace(primaryPart, stepsLeft - 1, stepTime, onDone)
-	end)
 end
 
 -- Never trust a computed wander point's raw Y - raycast straight down from
@@ -702,12 +682,13 @@ function AnimalsService.SpawnBaseAnimal(
 	return model
 end
 
--- Flight phase of the showcase: replicates a bezier from the spot the
--- animal just finished spinning at to a point in front of the player's
--- torso (see HatchShowcaseController.luau for the client-side evaluator),
--- then once the flight's had time to finish, destroys the temporary model
--- and actually grants the animal - InventoryService.GrantAnimal, not
--- BaseAnimals, since it's the player's to place from their inventory now.
+-- Flight phase of the showcase: stamps when the flight starts, and each
+-- client flies the animal from where its spin ended to its owner's live
+-- position (HatchShowcaseController), then once the flight's had time to
+-- finish, destroys the temporary model and actually grants the animal -
+-- InventoryService.GrantAnimal, not BaseAnimals, since it's the player's to
+-- place from their inventory now. ShowcaseTarget is only the fallback for a
+-- client the owner's character hasn't streamed to.
 local function StartShowcaseFlight(model: Model, primaryPart: BasePart, player: Player, animalName: string, scale: number)
 	if not model.Parent then
 		return
@@ -715,21 +696,12 @@ local function StartShowcaseFlight(model: Model, primaryPart: BasePart, player: 
 
 	local rig = player.Character
 	local hrp = rig and rig:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local startCFrame = primaryPart.CFrame
-	local targetCFrame = if hrp
-		then hrp.CFrame * CFrame.new(AnimalsConfig.SHOWCASE_TARGET_OFFSET)
-		else startCFrame -- player left mid-animation; just hold in place, still finishes/grants below
-
-	local peakPosition = (startCFrame.Position + targetCFrame.Position) / 2
-		+ Vector3.new(0, AnimalsConfig.SHOWCASE_ARC_PEAK_HEIGHT, 0)
-	local peakCFrame = CFrame.new(peakPosition) * (startCFrame - startCFrame.Position)
+	if hrp then
+		primaryPart:SetAttribute("ShowcaseTarget", hrp.CFrame * CFrame.new(AnimalsConfig.SHOWCASE_TARGET_OFFSET))
+	end
 
 	AddPartTrail(primaryPart, AnimalsConfig.SHOWCASE_TRAIL_LIFETIME)
-
-	primaryPart:SetAttribute("ShowcaseStart", startCFrame)
-	primaryPart:SetAttribute("ShowcasePeak", peakCFrame)
-	primaryPart:SetAttribute("ShowcaseTarget", targetCFrame)
-	primaryPart:SetAttribute("ShowcaseStartTime", Workspace:GetServerTimeNow())
+	primaryPart:SetAttribute("ShowcaseFlightStartTime", Workspace:GetServerTimeNow())
 
 	task.delay(AnimalsConfig.SHOWCASE_FLIGHT_TIME, function()
 		model:Destroy()
@@ -770,13 +742,14 @@ local function PlayHatchShowcase(plotFolder: Instance, player: Player, animalNam
 	-- while it's mid-spin.
 	ModelUtils.AlignModelCenter(model, spawnPosition)
 	model.PrimaryPart.Anchored = true
+	-- Stamped before parenting so they replicate with the model: the client
+	-- spins it from the start time, and joins mid-spin if the model streams in late.
+	primaryPart:SetAttribute("ShowcaseOwner", player.UserId)
+	primaryPart:SetAttribute("ShowcaseSpinStartTime", Workspace:GetServerTimeNow())
 	model.Parent = GetShowcaseFolder(plotFolder)
 	AddShowcaseHighlight(model)
 
-	local stepTime = AnimalsConfig.SHOWCASE_SPIN_TIME / AnimalsConfig.SHOWCASE_SPIN_STEPS
-	SpinInPlace(primaryPart, AnimalsConfig.SHOWCASE_SPIN_STEPS, stepTime, function()
-		StartShowcaseFlight(model, primaryPart, player, animalName, scale)
-	end)
+	task.delay(AnimalsConfig.SHOWCASE_SPIN_TIME, StartShowcaseFlight, model, primaryPart, player, animalName, scale)
 end
 
 -- Kicks off the hatch showcase for a freshly-hatched egg - called from
