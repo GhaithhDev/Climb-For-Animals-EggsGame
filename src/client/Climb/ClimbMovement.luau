@@ -380,9 +380,11 @@ local function ClimbLoop(dt: number)
 
 	alignOrientation.CFrame = targetCFrame * CFrame.Angles(0, 0, math.rad(leanDegrees))
 
-	-- Only animate while actually moving along the wall; hold the pose when idle
+	-- Only animate while actually moving along the wall; hold the pose when idle.
+	-- Judged by this frame's step, not the input: pushing into a ledge or the
+	-- ladder's bottom is input with no movement, and shouldn't climb in place.
 	if climbTrack then
-		local isMoving = horizontal ~= 0 or vertical ~= 0
+		local isMoving = delta.Magnitude > 1e-3
 		local animationSpeed = if boostTargetY then ClimbConfig.BoostAnimationSpeed else ClimbConfig.ClimbAnimationSpeed
 		climbTrack:AdjustSpeed(isMoving and animationSpeed or 0)
 	end
